@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Discipline Dashboard</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&amp;family=Press+Start+2P&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              colors: {
+                "primary": "#FFBF00", // Amber
+                "secondary": "#00FFFF", // Teal/Cyan
+                "accent": "#F92672", // Neon Pink
+                "tertiary": "#8A2BE2",
+                "background-dark": "#1a1a2e",
+                "card-bg": "rgba(23, 23, 39, 0.7)",
+                "border-color": "rgba(160, 174, 192, 0.3)"
+              },
+              fontFamily: {
+                "display": ["VT323", "monospace"],
+                "header": ["Press Start 2P", "cursive"]
+              },
+              borderRadius: {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "1rem",
+                "full": "9999px"
+              },
+              boxShadow: {
+                  'glow-amber': '0 0 15px rgba(255, 191, 0, 0.3)',
+                  'glow-teal': '0 0 15px rgba(0, 255, 255, 0.3)',
+                  'glow-pink': '0 0 15px rgba(249, 38, 114, 0.4)',
+                  'glow-orange': '0 0 15px rgba(255, 136, 0, 0.3)',
+                  'glow-purple': '0 0 15px rgba(138, 43, 226, 0.3)', // New glow for Chill cards
+              },
+              backgroundImage: {
+                'dot-pattern': "radial-gradient(circle, rgba(0, 255, 255, 0.05) 1px, transparent 1px)",
+              },
+              backgroundSize: {
+                'dot-size': '25px 25px',
+              }
+            },
+          },
+        }
+    </script>
+    <style>
+        .pixel-font { font-family: 'VT323', monospace; }
+        .pixel-header { font-family: 'Press Start 2P', cursive; }
+        .goal-item:not(:last-child) { border-bottom: 1px solid rgba(74, 85, 104, 0.4); }
+        #goals-list { max-height: 0; overflow: hidden; transition: max-height 0.5s ease-out; }
+        #goals-toggle:checked~#goals-list { max-height: 500px; }
+        #goals-toggle~label .arrow-icon { transition: transform 0.3s ease-in-out; }
+        #goals-toggle:checked~label .arrow-icon { transform: rotate(90deg); }
+        .scanlines::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(rgba(0, 0, 0, 0.3) 1px, transparent 1px); background-size: 100% 3px; opacity: 0.2; pointer-events: none; z-index: 1; }
+    </style>
+</head>
+
+<body class="bg-background-dark font-display text-gray-300 pixel-font min-h-screen">
+    <div class="relative flex min-h-screen w-full flex-col bg-background-dark group/design-root overflow-hidden scanlines bg-dot-pattern bg-dot-size">
+        <div class="relative z-10 flex flex-col h-full bg-black/30 backdrop-blur-[2px]">
+           <div class="flex items-center p-4 pb-2 justify-between border-b-2 border-border-color">
+    <div class="flex items-center">
+        <span class="material-symbols-outlined text-secondary text-4xl">widgets</span>
+        <h2 class="text-white text-lg pixel-header flex-1 ml-4 text-shadow-glow-teal">TERMINAL.LOG</h2>
+    </div>
+    <!-- NEW: Top Right Status Bar --><div class="text-xs text-right text-gray-400 pixel-font">
+        <p id="sys-status" class="flex items-center justify-end"><span class="w-2 h-2 rounded-full mr-1 bg-green-500 animate-pulse"></span>SYS.STATUS: ONLINE</p>
+        <p id="sys-mode">MODE: FOCUS_ENGAGED</p>
+        <p id="sys-uptime">UPTIME: 03:42:17</p>
+    </div>
+</div>
+                <!-- <span class="material-symbols-outlined text-secondary text-4xl">widgets</span> -->
+                <!-- <h2 class="text-white text-lg pixel-header flex-1 ml-4 text-shadow-glow-teal">TERMINAL.LOG</h2> -->
+            <!-- </div> -->
+
+            <!-- === Focus/Chill Mode Toggle Start === -->
+<div class="px-4 py-3">
+    <div class="relative w-full max-w-xs mx-auto bg-background-dark rounded-full p-1 flex items-center border-2 border-border-color">
+        <div id="toggle-bg" class="absolute top-0 left-1 h-[calc(100%-0.5rem)] my-1 w-1/2 rounded-full bg-secondary/80 transition-all duration-300 ease-in-out"></div>
+        <button id="focus-btn" class="relative z-10 w-1/2 py-1 text-center pixel-header text-sm text-background-dark">Focus Mode</button>
+        <button id="chill-btn" class="relative z-10 w-1/2 py-1 text-center pixel-header text-sm text-gray-400">Chill Mode</button>
+    </div>
+</div>
+<!-- === Focus/Chill Mode Toggle End === -->
+
+            <p class="text-gray-400 text-base leading-normal pb-3 pt-2 px-4">SYS.MSG: The future is a canvas. Paint your masterpiece.</p>
+            <div class="flex-grow p-4 flex flex-col">
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- XP Card --><div id="xp-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
+                        <div class="flex items-center justify-between">
+                            <h2 class="pixel-header text-lg">XP</h2><span class="material-symbols-outlined text-3xl">upgrade</span>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <p id="xp-level-text" class="text-gray-200 text-3xl font-bold">LVL:5</p>
+                            <p id="xp-progress-text" class="text-gray-400 text-sm">500 / 1000</p>
+                            <div class="w-full bg-gray-700/50 rounded-none h-2 mt-2 border">
+                                <div id="xp-progress-bar" class="h-full" style="width: 50%; image-rendering: pixelated;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- FOCUS / RELAX Card --><div id="focus-relax-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
+                        <div class="flex items-center justify-between">
+                            <h2 id="focus-relax-title" class="pixel-header text-lg">FOCUS</h2><span id="focus-relax-icon" class="material-symbols-outlined text-3xl">center_focus_strong</span>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <p class="text-gray-200 text-5xl font-bold">85<span class="text-3xl">%</span></p>
+                            <p id="focus-relax-subtitle" class="text-gray-400 text-sm">Session Avg</p>
+                        </div>
+                    </div>
+                    <!-- MOOD Card --><div id="mood-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
+                        <div class="flex items-center justify-between">
+                            <h2 class="pixel-header text-lg">MOOD</h2><span class="material-symbols-outlined text-3xl">sentiment_very_satisfied</span>
+                        </div>
+                        <div class="flex flex-col gap-1 items-center pt-2">
+                            <p class="text-gray-200 text-3xl font-bold">&gt;_HAPPY</p>
+                        </div>
+                    </div>
+                    <!-- STREAK Card --><div id="streak-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
+                        <div class="flex items-center justify-between">
+                            <h2 class="pixel-header text-lg">STREAK</h2><span class="material-symbols-outlined text-3xl">whatshot</span>
+                        </div>
+                        <div class="flex flex-col gap-1 items-center pt-2">
+                            <p id="streak-text" class="text-gray-200 text-5xl font-bold">12</p>
+                            <p class="text-gray-400 text-sm">days</p>
+                        </div>
+                    </div>
+                </div>
+
+                         <!-- === REMINDER.SYS SECTION START === -->
+<div class="mb-6">
+    <div class="flex items-center justify-between px-1 mb-3">
+        <h3 class="pixel-header text-white text-xl">REMINDER.SYS</h3>
+        <button class="w-8 h-8 flex items-center justify-center rounded-full bg-amber-400/20 border-2 border-amber-400/50 text-amber-300 hover:bg-amber-400/40 transition-colors">
+            <span class="material-symbols-outlined">add</span>
+        </button>
+    </div>
+    <div id="reminder-list" class="flex flex-col gap-2">
+        <!-- Overdue Reminder -->
+        <div class="flex items-center gap-3 p-3 rounded-lg bg-red-500/10 border-2 border-red-500/50">
+            <span class="material-symbols-outlined text-red-400 text-3xl">error</span>
+            <div>
+                <p class="text-white text-lg font-bold">OVERDUE: Electricity Bill</p>
+                <p class="text-gray-400 text-sm">Due: 2 days ago - $75.50</p>
+            </div>
+        </div>
+        <!-- Upcoming Reminder -->
+        <div class="flex items-center gap-3 p-3 rounded-lg bg-orange-500/10 border-2 border-orange-500/50">
+            <span class="material-symbols-outlined text-orange-400 text-3xl">warning</span>
+            <div>
+                <p class="text-white text-lg">UPCOMING: Rent Payment</p>
+                <p class="text-gray-400 text-sm">Due in 3 days - $1200.00</p>
+            </div>
+        </div>
+        <!-- Recurring Reminder -->
+        <div class="flex items-center gap-3 p-3 rounded-lg bg-cyan-500/10 border-2 border-cyan-500/50">
+            <span class="material-symbols-outlined text-cyan-400 text-3xl">autorenew</span>
+            <div>
+                <p class="text-white text-lg">Recurring Transfer to Savings</p>
+                <p class="text-gray-400 text-sm">Scheduled for Friday - $250.00</p>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- === REMINDER.SYS SECTION END === -->
+
+                <div class="mt-6 flex-grow">
+                    <input checked="" class="hidden" id="goals-toggle" type="checkbox" />
+                    <label class="flex items-center justify-between cursor-pointer px-1 mb-3" for="goals-toggle">
+                        <h3 class="pixel-header text-white text-xl">DAILY.QUESTS</h3><span class="material-symbols-outlined text-gray-400 arrow-icon text-3xl">chevron_right</span>
+                    </label>
+                    <div class="rounded-lg bg-card-bg backdrop-blur-md border-2 border-border-color flex flex-col p-2" id="goals-list">
+                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="10" data-completed="true">
+                            <div class="flex items-center gap-3">
+                                <span class="material-symbols-outlined text-green-400 text-2xl">task_alt</span>
+                                <div>
+                                    <p class="text-white text-lg">Meditate for 10 minutes</p>
+                                    <p class="text-green-400 text-sm">+10 XP</p>
+                                </div>
+                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
+                        </div>
+                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="20" data-completed="false">
+                            <div class="flex items-center gap-3">
+                                <span class="material-symbols-outlined text-gray-500 text-2xl">radio_button_unchecked</span>
+                                <div>
+                                    <p class="text-white text-lg">Read one chapter</p>
+                                    <p class="text-gray-400 text-sm">+20 XP</p>
+                                </div>
+                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
+                        </div>
+                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="50" data-completed="false">
+                            <div class="flex items-center gap-3">
+                                <span class="material-symbols-outlined text-gray-500 text-2xl">radio_button_unchecked</span>
+                                <div>
+                                    <p class="text-white text-lg">30-min workout</p>
+                                    <p class="text-gray-400 text-sm">+50 XP</p>
+                                </div>
+                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
+                        </div>
+                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="100" data-completed="false">
+                             <div class="flex items-center gap-3">
+                                <span class="material-symbols-outlined text-gray-500 text-2xl">radio_button_unchecked</span>
+                                <div>
+                                    <p class="text-white text-lg">Code for 1 hour</p>
+                                    <p class="text-gray-400 text-sm">+100 XP</p>
+                                </div>
+                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2 border-t-2 border-border-color bg-black/50 backdrop-blur-md px-2 pb-3 pt-2">
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-primary" href="#"><span class="material-symbols-outlined text-primary text-3xl" style="text-shadow: 0 0 8px var(--tw-shadow-color);">home</span>
+                    <p class="text-primary text-sm font-header text-[10px] leading-normal tracking-tighter">Home</p>
+                </a>
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">menu_book</span>
+                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Study</p>
+                </a>
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">fitness_center</span>
+                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Workout</p>
+                </a>
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">psychology</span>
+                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Skills</p>
+                </a>
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">savings</span>
+                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Finance</p>
+                </a>
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">smart_toy</span>
+                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">AI</p>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- === Add Reminder Modal Start === -->
+<div id="add-reminder-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+            <h3 class="pixel-header text-white text-xl">NEW.REMINDER</h3>
+            <button id="close-modal-btn" class="text-gray-400 hover:text-white">
+                <span class="material-symbols-outlined text-3xl">close</span>
+            </button>
+        </div>
+        <form id="reminder-form" class="flex flex-col gap-4">
+            <input type="text" id="reminder-title" placeholder="Reminder Title (e.g., Pay Rent)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary focus:border-secondary">
+            <input type="text" id="reminder-details" placeholder="Details (e.g., Due in 3 days - $1200)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary focus:border-secondary">
+            <div>
+                <label for="reminder-type" class="text-gray-400 mb-2 block">Type:</label>
+                <select id="reminder-type" class="w-full bg-background-dark border border-border-color rounded p-2 text-white">
+                    <option value="upcoming">Upcoming</option>
+                    <option value="overdue">Overdue</option>
+                    <option value="recurring">Recurring</option>
+                </select>
+            </div>
+            <button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">ADD REMINDER</button>
+        </form>
+    </div>
+</div>
+<!-- === Add Reminder Modal End === -->
+
+    <script>
+        // --- APPLICATION STATE ---
+        const appState = {
+            level: 5,
+            currentXp: 500,
+            xpToNextLevel: 1000,
+            streak: 12,
+            currentMode: 'focus',
+            uptimeSeconds: 12197, // Represents 03:23:17 (3*3600 + 23*60 + 17)
+            reminders: [
+                { id: 1, title: 'OVERDUE: Electricity Bill', details: 'Due: 2 days ago - $75.50', type: 'overdue', completed: false },
+                { id: 2, title: 'UPCOMING: Rent Payment', details: 'Due in 3 days - $1200.00', type: 'upcoming', completed: false },
+                { id: 3, title: 'Recurring Transfer to Savings', details: 'Scheduled for Friday - $250.00', type: 'recurring', completed: false },
+            ]
+        };
+
+        // --- DOM ELEMENTS ---
+        const xpLevelText = document.getElementById('xp-level-text');
+        const xpProgressText = document.getElementById('xp-progress-text');
+        const xpProgressBar = document.getElementById('xp-progress-bar');
+        const streakText = document.getElementById('streak-text');
+        const questItems = document.querySelectorAll('.goal-item');
+        const addReminderBtn = document.querySelector('.mb-6 .flex button');
+        const addReminderModal = document.getElementById('add-reminder-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const reminderForm = document.getElementById('reminder-form');
+        const reminderList = document.getElementById('reminder-list');
+
+        const focusBtn = document.getElementById('focus-btn');
+        const chillBtn = document.getElementById('chill-btn');
+        const toggleBg = document.getElementById('toggle-bg');
+        const sysModeText = document.getElementById('sys-mode');
+        const sysUptimeText = document.getElementById('sys-uptime');
+
+        const xpCard = document.getElementById('xp-card');
+        const xpTitle = xpCard.querySelector('h2');
+        const xpIcon = xpCard.querySelector('.material-symbols-outlined');
+        const xpProgressBarBorder = xpCard.querySelector('.w-full.bg-gray-700\\/50.rounded-none.h-2.mt-2.border'); // Needs escaping for /
+        
+        const focusRelaxCard = document.getElementById('focus-relax-card');
+        const focusRelaxTitle = document.getElementById('focus-relax-title');
+        const focusRelaxIcon = document.getElementById('focus-relax-icon');
+        const focusRelaxSubtitle = document.getElementById('focus-relax-subtitle');
+
+        const moodCard = document.getElementById('mood-card');
+        const moodTitle = moodCard.querySelector('h2');
+        const moodIcon = moodCard.querySelector('.material-symbols-outlined');
+
+        const streakCard = document.getElementById('streak-card');
+        const streakTitle = streakCard.querySelector('h2');
+        const streakIcon = streakCard.querySelector('.material-symbols-outlined');
+
+        // --- CORE FUNCTIONS ---
+
+        // Function to update the entire UI based on the current appState
+        function updateUI() {
+            // Update XP text and level
+            xpLevelText.textContent = `LVL:${appState.level}`;
+            xpProgressText.textContent = `${appState.currentXp} / ${appState.xpToNextLevel}`;
+
+            // Update XP progress bar width
+            const progressPercentage = (appState.currentXp / appState.xpToNextLevel) * 100;
+            xpProgressBar.style.width = `${progressPercentage}%`;
+            
+            // Update streak text
+            streakText.textContent = appState.streak;
+        }
+
+        // --- NEW --- Function to update only the uptime clock
+        function updateUptimeDisplay() {
+            const hours = Math.floor(appState.uptimeSeconds / 3600);
+            const minutes = Math.floor((appState.uptimeSeconds % 3600) / 60);
+            const seconds = appState.uptimeSeconds % 60;
+            sysUptimeText.textContent = `UPTIME: ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        // Function to check for and handle level ups
+        function checkForLevelUp() {
+            // Use a 'while' loop to handle multiple level-ups at once
+            while (appState.currentXp >= appState.xpToNextLevel) {
+                // Level up!
+                appState.level++;
+                
+                // Carry over extra XP
+                const extraXp = appState.currentXp - appState.xpToNextLevel;
+                appState.currentXp = extraXp;
+
+                // Increase XP requirement for the next level (e.g., by 50%)
+                appState.xpToNextLevel = Math.floor(appState.xpToNextLevel * 1.5);
+
+                // Optional: Add a visual effect for leveling up
+                const xpCard = document.getElementById('xp-level-text').closest('.rounded-lg');
+                xpCard.classList.add('animate-pulse');
+                setTimeout(() => {
+                    xpCard.classList.remove('animate-pulse');
+                }, 1000); // Remove the glow after 1 second
+            }
+        }
+
+        // Function to handle toggling a quest's appearance
+        function toggleQuestAppearance(questElement, isCompleted) {
+            const icon = questElement.querySelector('.material-symbols-outlined');
+            const xpText = questElement.querySelector('.text-sm');
+
+            if (isCompleted) {
+                icon.textContent = 'task_alt'; // Icon for completed
+                icon.classList.remove('text-gray-500');
+                icon.classList.add('text-green-400');
+                xpText.classList.remove('text-gray-400');
+                xpText.classList.add('text-green-400');
+            } else {
+                icon.textContent = 'radio_button_unchecked'; // Icon for incomplete
+                icon.classList.remove('text-green-400');
+                icon.classList.add('text-gray-500');
+                xpText.classList.remove('text-green-400');
+                xpText.classList.add('text-gray-400');
+            }
+        }
+
+        // --- NEW --- Function to update the toggle switch UI
+        function updateToggleUI() {
+
+            sysModeText.textContent = `MODE: ${appState.currentMode.toUpperCase()}_ENGAGED`;
+
+           if (appState.currentMode === 'focus') {
+                toggleBg.style.transform = 'translateX(0%)';
+                focusBtn.classList.remove('text-gray-400');
+                focusBtn.classList.add('text-background-dark');
+                chillBtn.classList.add('text-gray-400');
+                chillBtn.classList.remove('text-background-dark');
+
+                // Apply Focus Mode Colors (Amber, Teal, Pink, Orange)
+                // XP Card
+                xpCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-amber border-amber-400/50';
+                xpTitle.className = 'pixel-header text-amber-300 text-lg';
+                xpIcon.className = 'material-symbols-outlined text-amber-300 text-3xl';
+                xpProgressBar.className = 'bg-amber-400 h-full';
+                xpProgressBar.style.boxShadow = '0 0 5px rgba(255, 191, 0, 0.7)';
+                xpProgressBarBorder.className = 'w-full bg-gray-700/50 rounded-none h-2 mt-2 border border-amber-300/50';
+                
+                // Focus/Relax Card
+                focusRelaxCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-teal border-teal-400/50';
+                focusRelaxTitle.textContent = 'FOCUS';
+                focusRelaxTitle.className = 'pixel-header text-teal-300 text-lg';
+                focusRelaxIcon.textContent = 'center_focus_strong';
+                focusRelaxIcon.className = 'material-symbols-outlined text-teal-300 text-3xl';
+                focusRelaxSubtitle.textContent = 'Session Avg';
+
+                // Mood Card
+                moodCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-pink border-2 border-pink-400/50';
+                moodTitle.className = 'pixel-header text-pink-300 text-lg';
+                moodIcon.className = 'material-symbols-outlined text-pink-300 text-3xl';
+
+                // Streak Card
+                streakCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-orange border-2 border-orange-400/50';
+                streakTitle.className = 'pixel-header text-orange-300 text-lg';
+                streakIcon.className = 'material-symbols-outlined text-orange-400 text-3xl';
+
+            } else { // Chill Mode
+                toggleBg.style.transform = 'translateX(98%)';
+                chillBtn.classList.remove('text-gray-400');
+                chillBtn.classList.add('text-background-dark');
+                focusBtn.classList.add('text-gray-400');
+                focusBtn.classList.remove('text-background-dark');
+
+                // Apply Chill Mode Colors (Pink, Purple)
+                // XP Card
+                xpCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-pink border-pink-400/50';
+                xpTitle.className = 'pixel-header text-pink-300 text-lg';
+                xpIcon.className = 'material-symbols-outlined text-pink-300 text-3xl';
+                xpProgressBar.className = 'bg-pink-400 h-full';
+                xpProgressBar.style.boxShadow = '0 0 5px rgba(249, 38, 114, 0.7)';
+                xpProgressBarBorder.className = 'w-full bg-gray-700/50 rounded-none h-2 mt-2 border border-pink-400/50';
+
+                // Focus/Relax Card
+                focusRelaxCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-purple border-tertiary/50';
+                focusRelaxTitle.textContent = 'RELAX';
+                focusRelaxTitle.className = 'pixel-header text-tertiary text-lg';
+                focusRelaxIcon.textContent = 'self_improvement'; // Changed icon for chill mode
+                focusRelaxIcon.className = 'material-symbols-outlined text-tertiary text-3xl';
+                focusRelaxSubtitle.textContent = 'Chill Rate';
+
+                // Mood Card (stays pink)
+                moodCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-amber border-2 border-amber-400/50'; // Swapped color for mood
+                moodTitle.className = 'pixel-header text-amber-300 text-lg';
+                moodIcon.className = 'material-symbols-outlined text-amber-300 text-3xl';
+                
+                // Streak Card
+                streakCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-purple border-tertiary/50';
+                streakTitle.className = 'pixel-header text-tertiary text-lg';
+                streakIcon.className = 'material-symbols-outlined text-tertiary text-3xl';
+            }
+
+            sysModeText.textContent = `MODE: ${appState.currentMode.toUpperCase()}_ENGAGED`;
+            
+            const hours = Math.floor(appState.uptimeSeconds / 3600);
+            const minutes = Math.floor((appState.uptimeSeconds % 3600) / 60);
+            const seconds = appState.uptimeSeconds % 60;
+            sysUptimeText.textContent = `UPTIME: ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+
+        // --- Function to render all reminders from the appState ---
+        function renderReminders() {
+            reminderList.innerHTML = ''; // Clear the current list
+
+            const typeStyles = {
+                overdue: { icon: 'error', color: 'red', font: 'font-bold' },
+                upcoming: { icon: 'warning', color: 'orange', font: '' },
+                recurring: { icon: 'autorenew', color: 'cyan', font: '' }
+            };
+
+            appState.reminders.forEach(reminder => {
+                const styles = typeStyles[reminder.type] || typeStyles.upcoming;
+                
+                // --- NEW --- Add visual styles for completed items
+                const completedClasses = reminder.completed ? 'opacity-50 line-through' : '';
+
+                const reminderHTML = `
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-${styles.color}-500/10 border-2 border-${styles.color}-500/50 ${completedClasses}">
+                        <div class="flex items-center gap-3">
+                            <span class="material-symbols-outlined text-${styles.color}-400 text-3xl">${styles.icon}</span>
+                            <div>
+                                <p class="text-white text-lg ${styles.font}">${reminder.title}</p>
+                                <p class="text-gray-400 text-sm">${reminder.details}</p>
+                            </div>
+                        </div>
+                        <!-- === NEW: ACTION BUTTONS === -->
+                        <div class="flex items-center gap-2">
+                            <button data-action="complete" data-id="${reminder.id}" class="text-green-400 hover:text-white transition-colors">
+                                <span class="material-symbols-outlined">${reminder.completed ? 'undo' : 'check_circle'}</span>
+                            </button>
+                            <button data-action="delete" data-id="${reminder.id}" class="text-red-400 hover:text-white transition-colors">
+                                <span class="material-symbols-outlined">delete</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                reminderList.insertAdjacentHTML('beforeend', reminderHTML);
+            });
+        }
+
+        // --- EVENT LISTENERS ---
+
+        // --- NEW --- Toggle Switch Listeners
+        focusBtn.addEventListener('click', () => {
+            if (appState.currentMode === 'focus') return;
+            appState.currentMode = 'focus';
+            updateToggleUI();
+        });
+
+        chillBtn.addEventListener('click', () => {
+            if (appState.currentMode === 'chill') return;
+            appState.currentMode = 'chill';
+            updateToggleUI();
+        });
+
+        // --- MODAL EVENT LISTENERS ---
+        addReminderBtn.addEventListener('click', () => {
+            addReminderModal.classList.remove('hidden');
+        });
+
+        closeModalBtn.addEventListener('click', () => {
+            addReminderModal.classList.add('hidden');
+        });
+
+        // Loop through each quest item and add a click listener
+        questItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const xpValue = parseInt(item.dataset.xp);
+                let isCompleted = item.dataset.completed === 'true';
+
+                // Toggle the completed state
+                isCompleted = !isCompleted;
+                item.dataset.completed = isCompleted;
+
+                // Update XP based on the new state
+                if (isCompleted) {
+                    appState.currentXp += xpValue;
+                } else {
+                    appState.currentXp -= xpValue;
+                }
+
+                // Update the visual look of the quest
+                toggleQuestAppearance(item, isCompleted);
+
+                // Check if the user has leveled up
+                checkForLevelUp();
+                
+                // Refresh the entire UI to show new XP value
+                updateUI();
+            });
+        });
+
+        reminderForm.addEventListener('submit', (event) => {
+            event.preventDefault(); // Stop page from reloading
+
+            const title = document.getElementById('reminder-title').value;
+            const details = document.getElementById('reminder-details').value;
+            const type = document.getElementById('reminder-type').value;
+
+            const newReminder = {
+                id: Date.now(), // Use timestamp for a unique ID
+                title: title,
+                details: details,
+                type: type,
+                completed: false
+            };
+
+            appState.reminders.push(newReminder); // Add to our state
+            renderReminders(); // Re-draw the reminder list
+            
+            addReminderModal.classList.add('hidden'); // Hide the modal
+            reminderForm.reset(); // Clear the form fields
+        });
+
+        // --- NEW --- Listener for the entire reminder list (Event Delegation)
+        reminderList.addEventListener('click', (event) => {
+            const button = event.target.closest('button'); // Find the button that was clicked
+            if (!button) return; // Exit if the click was not on a button
+
+            const action = button.dataset.action;
+            const id = parseInt(button.dataset.id);
+
+            if (action === 'delete') {
+                // Remove the reminder from the state array
+                appState.reminders = appState.reminders.filter(r => r.id !== id);
+            }
+
+            if (action === 'complete') {
+                // Find the reminder and toggle its completed status
+                const reminder = appState.reminders.find(r => r.id === id);
+                if (reminder) {
+                    reminder.completed = !reminder.completed;
+                }
+            }
+
+            // After changing the data, always re-render the UI
+            renderReminders();
+        });
+
+        // --- INITIALIZATION ---
+        updateUI();
+        renderReminders();
+        updateToggleUI();
+        updateUptimeDisplay();
+        questItems.forEach(item => {
+            toggleQuestAppearance(item, item.dataset.completed === 'true');
+        });
+        setInterval(() => {
+            appState.uptimeSeconds++;
+            updateUptimeDisplay();
+        }, 1000); // Run this function every 1000ms (1 second)
+
+    </script>
+</body>
+</html>
+
