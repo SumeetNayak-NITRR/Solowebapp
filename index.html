@@ -5,6 +5,7 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Discipline Dashboard</title>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=VT323&amp;family=Press+Start+2P&amp;display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <script>
@@ -12,389 +13,581 @@
           darkMode: "class",
           theme: {
             extend: {
-              colors: {
-                "primary": "#FFBF00", // Amber
-                "secondary": "#00FFFF", // Teal/Cyan
-                "accent": "#F92672", // Neon Pink
-                "tertiary": "#8A2BE2",
-                "background-dark": "#1a1a2e",
-                "card-bg": "rgba(23, 23, 39, 0.7)",
-                "border-color": "rgba(160, 174, 192, 0.3)"
-              },
-              fontFamily: {
-                "display": ["VT323", "monospace"],
-                "header": ["Press Start 2P", "cursive"]
-              },
-              borderRadius: {
-                "DEFAULT": "0.25rem",
-                "lg": "0.5rem",
-                "xl": "1rem",
-                "full": "9999px"
-              },
-              boxShadow: {
-                  'glow-amber': '0 0 15px rgba(255, 191, 0, 0.3)',
-                  'glow-teal': '0 0 15px rgba(0, 255, 255, 0.3)',
-                  'glow-pink': '0 0 15px rgba(249, 38, 114, 0.4)',
-                  'glow-orange': '0 0 15px rgba(255, 136, 0, 0.3)',
-                  'glow-purple': '0 0 15px rgba(138, 43, 226, 0.3)', // New glow for Chill cards
-              },
-              backgroundImage: {
-                'dot-pattern': "radial-gradient(circle, rgba(0, 255, 255, 0.05) 1px, transparent 1px)",
-              },
-              backgroundSize: {
-                'dot-size': '25px 25px',
-              }
+              colors: { "primary": "#FFBF00", "secondary": "#00FFFF", "accent": "#F92672", "tertiary": "#8A2BE2", "background-dark": "#1a1a2e", "card-bg": "rgba(23, 23, 39, 0.7)", "border-color": "rgba(160, 174, 192, 0.3)", "dynamic-accent": "var(--dynamic-accent-color)", },
+              fontFamily: { "display": ["VT323", "monospace"], "header": ["Press Start 2P", "cursive"] },
+              boxShadow: { 'glow-amber': '0 0 15px rgba(255, 191, 0, 0.3)', 'glow-teal': '0 0 15px rgba(0, 255, 255, 0.3)', 'glow-pink': '0 0 15px rgba(249, 38, 114, 0.4)', 'glow-orange': '0 0 15px rgba(255, 136, 0, 0.3)', 'glow-purple': '0 0 15px rgba(138, 43, 226, 0.3)','glow-dynamic': 'var(--dynamic-glow-shadow)', },
             },
           },
         }
     </script>
     <style>
-        .pixel-font { font-family: 'VT323', monospace; }
-        .pixel-header { font-family: 'Press Start 2P', cursive; }
+        :root {
+            --dynamic-accent-color: theme('colors.secondary'); /* Default to Teal */
+            --dynamic-glow-shadow: theme('boxShadow.glow-teal'); /* Default glow */
+        }
+
+        .pixel-font { font-family: 'VT323', monospace; } .pixel-header { font-family: 'Press Start 2P', cursive; }
         .goal-item:not(:last-child) { border-bottom: 1px solid rgba(74, 85, 104, 0.4); }
-        #goals-list { max-height: 0; overflow: hidden; transition: max-height 0.5s ease-out; }
-        #goals-toggle:checked~#goals-list { max-height: 500px; }
-        #goals-toggle~label .arrow-icon { transition: transform 0.3s ease-in-out; }
-        #goals-toggle:checked~label .arrow-icon { transform: rotate(90deg); }
-        .scanlines::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(rgba(0, 0, 0, 0.3) 1px, transparent 1px); background-size: 100% 3px; opacity: 0.2; pointer-events: none; z-index: 1; }
+        .goal-item .actions { opacity: 0; transition: opacity 0.2s ease-in-out; pointer-events: none; }
+        .goal-item:hover .actions { opacity: 1; pointer-events: auto; }
+        #goals-list { transition: max-height 0.5s ease-out; overflow: hidden; max-height: 0; }
+        .scanlines::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(rgba(0,0,0,0.3) 1px, transparent 1px); background-size: 100% 3px; opacity: 0.2; pointer-events: none; z-index: 10; }
+        .arrow-icon { transition: transform 0.3s ease-in-out; }
+        #goals-toggle:checked ~ .arrow-icon { transform: rotate(90deg); }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.5; text-shadow: 0 0 5px var(--tw-shadow-color); }
+            50% { opacity: 1; text-shadow: 0 0 15px var(--tw-shadow-color); }
+        }
+        .loader-text {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes fade-in-out {
+            0%, 100% { opacity: 0; transform: translateY(20px); }
+            10%, 90% { opacity: 1; transform: translateY(0); }
+        }
+        .level-up-modal {
+            animation: fade-in-out 4s ease-in-out forwards;
+        }
+
+        @keyframes hover-float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+        #pixel-companion svg {
+            animation: hover-float 3s ease-in-out infinite;
+            filter: drop-shadow(0 0 3px var(--companion-color, #a0aec0)); /* Default glow */
+        }
+        @keyframes flash-bright {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.1); filter: brightness(1.5); }
+        }
+        .companion-flash {
+             animation: flash-bright 0.5s ease-in-out;
+        }
+        @keyframes celebrate-spin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.2); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        .companion-celebrate {
+            animation: celebrate-spin 0.8s ease-in-out;
+        }
+
+        @keyframes tired-droop { /* Example for a mood-based idle */
+             0%, 100% { transform: scaleY(1); }
+             50% { transform: scaleY(0.8) translateY(1px); }
+        }
+        .companion-idle-tired {
+             /* Combine with base float or replace it */
+             animation: hover-float 4s ease-in-out infinite, tired-droop 3s ease-in-out infinite alternate;
+        }
+        #xp-log-content {
+            transition: max-height 0.5s ease-out;
+            overflow: hidden;
+            max-height: 0; /* Start collapsed */
+        }
+        #xp-log-toggle:checked ~ #xp-log-content {
+            /* Set a reasonable max-height when open */
+            /* Chart.js usually sets canvas size, so height might need adjustment */
+             max-height: 500px; /* Adjust if chart is taller */
+        }
+        #xp-log-toggle:checked ~ div .arrow-icon { /* Target arrow inside div */
+             transform: rotate(90deg);
+        }
+
     </style>
+    <!-- === FIREBASE SDKs (Compat Version) === -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 </head>
-
 <body class="bg-background-dark font-display text-gray-300 pixel-font min-h-screen">
-    <div class="relative flex min-h-screen w-full flex-col bg-background-dark group/design-root overflow-hidden scanlines bg-dot-pattern bg-dot-size">
+
+    <!-- === Loading Overlay Start === -->
+    <div id="loader-container" class="fixed inset-0 z-50 bg-background-dark flex flex-col items-center justify-center">
+        <p class="loader-text pixel-header text-2xl text-secondary shadow-secondary">[ ESTABLISHING CONNECTION ]</p>
+    </div>
+    <!-- === Loading Overlay End === -->
+
+    <!-- Main Dashboard Container (HIDDEN BY DEFAULT) -->
+    <div id="dashboard-container" class="hidden relative flex min-h-screen w-full flex-col bg-background-dark scanlines">
         <div class="relative z-10 flex flex-col h-full bg-black/30 backdrop-blur-[2px]">
-           <div class="flex items-center p-4 pb-2 justify-between border-b-2 border-border-color">
-    <div class="flex items-center">
-        <span class="material-symbols-outlined text-secondary text-4xl">widgets</span>
-        <h2 class="text-white text-lg pixel-header flex-1 ml-4 text-shadow-glow-teal">TERMINAL.LOG</h2>
-    </div>
-    <!-- NEW: Top Right Status Bar --><div class="text-xs text-right text-gray-400 pixel-font">
-        <p id="sys-status" class="flex items-center justify-end"><span class="w-2 h-2 rounded-full mr-1 bg-green-500 animate-pulse"></span>SYS.STATUS: ONLINE</p>
-        <p id="sys-mode">MODE: FOCUS_ENGAGED</p>
-        <p id="sys-uptime">UPTIME: 03:42:17</p>
-    </div>
-</div>
-                <!-- <span class="material-symbols-outlined text-secondary text-4xl">widgets</span> -->
-                <!-- <h2 class="text-white text-lg pixel-header flex-1 ml-4 text-shadow-glow-teal">TERMINAL.LOG</h2> -->
-            <!-- </div> -->
+            <div class="flex items-center p-4 pb-2 justify-between border-b-2 border-border-color">
+                <div class="flex items-center"><span class="material-symbols-outlined text-secondary text-4xl">widgets</span><h2 class="text-white text-lg pixel-header flex-1 ml-4">TERMINAL.LOG</h2></div>
 
-            <!-- === Focus/Chill Mode Toggle Start === -->
-<div class="px-4 py-3">
-    <div class="relative w-full max-w-xs mx-auto bg-background-dark rounded-full p-1 flex items-center border-2 border-border-color">
-        <div id="toggle-bg" class="absolute top-0 left-1 h-[calc(100%-0.5rem)] my-1 w-1/2 rounded-full bg-secondary/80 transition-all duration-300 ease-in-out"></div>
-        <button id="focus-btn" class="relative z-10 w-1/2 py-1 text-center pixel-header text-sm text-background-dark">Focus Mode</button>
-        <button id="chill-btn" class="relative z-10 w-1/2 py-1 text-center pixel-header text-sm text-gray-400">Chill Mode</button>
-    </div>
-</div>
-<!-- === Focus/Chill Mode Toggle End === -->
+                <div class="flex items-center gap-4">
+                <div class="text-xs text-right text-gray-400 pixel-font flex items-center gap-4">
+                    <!-- Companion Placeholder MOVED INSIDE -->
+        <div id="pixel-companion" class="w-10 h-10 mx-auto mb-1"> <!-- Added mx-auto mb-1 for centering/spacing -->
+            <!-- SVG will go here -->
+        </div>
 
+                    <div>
+                        <p id="sys-status" class="flex items-center justify-end"><span class="w-2 h-2 rounded-full mr-1 bg-green-500 animate-pulse"></span>SYS.STATUS: ONLINE</p>
+                        <p id="save-status" class="hidden text-amber-300">STATUS: SAVING...</p>
+                        <p id="sys-mode">MODE: FOCUS_ENGAGED</p>
+                        <p id="sys-uptime">UPTIME: 00:00:00</p>
+                    </div>
+                    </div>
+
+                    <button id="logout-btn" title="Logout" class="w-8 h-8 flex items-center justify-center rounded-full bg-accent/20 border-2 border-accent/50 text-accent hover:bg-accent/40 transition-colors"><span class="material-symbols-outlined">logout</span></button>
+                </div>
+            </div>
+            <div class="px-4 py-3"><div class="relative w-full max-w-xs mx-auto bg-background-dark rounded-full p-1 flex items-center border-2 border-border-color"><div id="toggle-bg" class="absolute top-0 left-1 h-[calc(100%-0.5rem)] my-1 w-1/2 rounded-full bg-secondary/80 transition-all duration-300 ease-in-out"></div><button id="focus-btn" class="relative z-10 w-1/2 py-1 text-center pixel-header text-sm text-background-dark">Focus Mode</button><button id="chill-btn" class="relative z-10 w-1/2 py-1 text-center pixel-header text-sm text-gray-400">Chill Mode</button></div></div>
             <p class="text-gray-400 text-base leading-normal pb-3 pt-2 px-4">SYS.MSG: The future is a canvas. Paint your masterpiece.</p>
             <div class="flex-grow p-4 flex flex-col">
-                <div class="grid grid-cols-2 gap-4">
-                    <!-- XP Card --><div id="xp-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
-                        <div class="flex items-center justify-between">
-                            <h2 class="pixel-header text-lg">XP</h2><span class="material-symbols-outlined text-3xl">upgrade</span>
-                        </div>
-                        <div class="flex flex-col gap-1">
-                            <p id="xp-level-text" class="text-gray-200 text-3xl font-bold">LVL:5</p>
-                            <p id="xp-progress-text" class="text-gray-400 text-sm">500 / 1000</p>
-                            <div class="w-full bg-gray-700/50 rounded-none h-2 mt-2 border">
-                                <div id="xp-progress-bar" class="h-full" style="width: 50%; image-rendering: pixelated;"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- FOCUS / RELAX Card --><div id="focus-relax-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
-                        <div class="flex items-center justify-between">
-                            <h2 id="focus-relax-title" class="pixel-header text-lg">FOCUS</h2><span id="focus-relax-icon" class="material-symbols-outlined text-3xl">center_focus_strong</span>
-                        </div>
-                        <div class="flex flex-col gap-1">
-                            <p class="text-gray-200 text-5xl font-bold">85<span class="text-3xl">%</span></p>
-                            <p id="focus-relax-subtitle" class="text-gray-400 text-sm">Session Avg</p>
-                        </div>
-                    </div>
-                    <!-- MOOD Card --><div id="mood-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
-                        <div class="flex items-center justify-between">
-                            <h2 class="pixel-header text-lg">MOOD</h2><span class="material-symbols-outlined text-3xl">sentiment_very_satisfied</span>
-                        </div>
-                        <div class="flex flex-col gap-1 items-center pt-2">
-                            <p class="text-gray-200 text-3xl font-bold">&gt;_HAPPY</p>
-                        </div>
-                    </div>
-                    <!-- STREAK Card --><div id="streak-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2">
-                        <div class="flex items-center justify-between">
-                            <h2 class="pixel-header text-lg">STREAK</h2><span class="material-symbols-outlined text-3xl">whatshot</span>
-                        </div>
-                        <div class="flex flex-col gap-1 items-center pt-2">
-                            <p id="streak-text" class="text-gray-200 text-5xl font-bold">12</p>
-                            <p class="text-gray-400 text-sm">days</p>
-                        </div>
-                    </div>
-                </div>
 
-                         <!-- === REMINDER.SYS SECTION START === -->
-<div class="mb-6">
-    <div class="flex items-center justify-between px-1 mb-3">
-        <h3 class="pixel-header text-white text-xl">REMINDER.SYS</h3>
-        <button class="w-8 h-8 flex items-center justify-center rounded-full bg-amber-400/20 border-2 border-amber-400/50 text-amber-300 hover:bg-amber-400/40 transition-colors">
-            <span class="material-symbols-outlined">add</span>
-        </button>
+                <!-- === Live Environment Block Start === -->
+            <div class="px-4 py-2 flex items-center justify-between text-gray-400 border-b border-border-color">
+            <p id="greeting-text" class="text-lg">Loading greeting...</p>
+            <div id="weather-info" class="flex items-center gap-2 text-lg">
+            <span id="weather-icon" class="material-symbols-outlined text-xl">device_thermostat</span>
+            <span id="weather-temp">--°C</span>
+        </div>  
     </div>
-    <div id="reminder-list" class="flex flex-col gap-2">
-        <!-- Overdue Reminder -->
-        <div class="flex items-center gap-3 p-3 rounded-lg bg-red-500/10 border-2 border-red-500/50">
-            <span class="material-symbols-outlined text-red-400 text-3xl">error</span>
-            <div>
-                <p class="text-white text-lg font-bold">OVERDUE: Electricity Bill</p>
-                <p class="text-gray-400 text-sm">Due: 2 days ago - $75.50</p>
+<!-- === Live Environment Block End === -->
+
+                <div class="mb-6"><div class="flex items-center justify-between px-1 mb-3"><h3 class="pixel-header text-white text-xl">REMINDER.SYS</h3><button id="add-reminder-btn" class="w-8 h-8 flex items-center justify-center rounded-full bg-amber-400/20 border-2 border-amber-400/50 text-amber-300 hover:bg-amber-400/40 transition-colors"><span class="material-symbols-outlined">add</span></button></div><div id="reminder-list" class="flex flex-col gap-2"></div></div>
+                <!-- === Replace your existing grid items with these === -->
+<div class="grid grid-cols-2 gap-4">
+
+    <!-- XP Card -->
+    <div id="xp-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2"> <!-- Added id="xp-card" -->
+        <div class="flex items-center justify-between">
+            <h2 class="pixel-header text-lg">XP</h2><span class="material-symbols-outlined text-3xl">upgrade</span>
+        </div>
+        <div class="flex flex-col gap-1">
+            <p id="xp-level-text" class="text-gray-200 text-3xl font-bold">LVL:1</p>
+            <p id="xp-progress-text" class="text-gray-400 text-sm">0 / 100</p>
+            <div class="w-full bg-gray-700/50 rounded-none h-2 mt-2 border">
+                <div id="xp-progress-bar" class="h-full" style="width: 0%; image-rendering: pixelated;"></div>
             </div>
         </div>
-        <!-- Upcoming Reminder -->
-        <div class="flex items-center gap-3 p-3 rounded-lg bg-orange-500/10 border-2 border-orange-500/50">
-            <span class="material-symbols-outlined text-orange-400 text-3xl">warning</span>
-            <div>
-                <p class="text-white text-lg">UPCOMING: Rent Payment</p>
-                <p class="text-gray-400 text-sm">Due in 3 days - $1200.00</p>
+    </div>
+
+    <!-- Focus/Relax Card -->
+    <div id="focus-relax-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2"> <!-- Added id="focus-relax-card" -->
+        <div class="flex items-center justify-between">
+            <h2 id="focus-relax-title" class="pixel-header text-lg">FOCUS</h2><span id="focus-relax-icon" class="material-symbols-outlined text-3xl">center_focus_strong</span>
+        </div>
+        <div class="flex flex-col gap-1">
+            <p class="text-gray-200 text-5xl font-bold">85<span class="text-3xl">%</span></p>
+            <p id="focus-relax-subtitle" class="text-gray-400 text-sm">Session Avg</p>
+        </div>
+    </div>
+
+    <!-- Mood Card -->
+    <div id="mood-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2"> <!-- Added id="mood-card" -->
+        <div class="flex items-center justify-between">
+            <h2 id="mood-title" class="pixel-header text-lg">MOOD</h2>
+            <span id="mood-icon" class="material-symbols-outlined text-3xl">sentiment_neutral</span> <!-- Default icon -->
+        </div>
+        <div id="mood-display" class="flex items-center justify-center gap-3 pt-2 cursor-pointer">
+            <div id="mood-orb" class="w-4 h-4 rounded-full bg-gray-400"></div> <!-- Default orb -->
+            <p id="mood-text" class="text-gray-200 text-3xl font-bold">&gt;_NEUTRAL</p>
+        </div>
+    </div>
+
+    <!-- Streak Card -->
+    <div id="streak-card" class="flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2"> <!-- Added id="streak-card" -->
+        <div class="flex items-center justify-between">
+            <h2 class="pixel-header text-lg">STREAK</h2><span class="material-symbols-outlined text-3xl">whatshot</span>
+        </div>
+        <div class="flex flex-col gap-1 items-center pt-2">
+            <p id="streak-text" class="text-gray-200 text-5xl font-bold">0</p>
+            <p class="text-gray-400 text-sm">days</p>
+        </div>
+    </div>
+
+</div>
+<!-- === End of the grid === -->
+
+                <!-- === XP Radar Chart Start === -->
+<div class="mt-6">
+    <h3 class="pixel-header text-white text-xl px-1 mb-3">GROWTH.RADAR</h3>
+    <div class="rounded-lg bg-card-bg backdrop-blur-md border-2 border-border-color p-4 flex justify-center items-center aspect-square max-w-[300px] mx-auto">
+         <!-- SVG container - Chart will be drawn here by JavaScript -->
+         <svg id="xp-radar-chart" viewBox="0 0 100 100" class="w-full h-full">
+             <!-- Radar background lines and data polygon will go here -->
+             <text x="50" y="50" fill="gray" font-size="5" text-anchor="middle" dominant-baseline="middle" class="pixel-font">Loading Radar...</text>
+         </svg>
+    </div>
+</div>
+<!-- === XP Radar Chart End === -->
+
+
+                <div class="mt-6 flex-grow">
+                    <div class="flex items-center justify-between px-1 mb-3">
+                        <label class="flex-grow flex items-center justify-between cursor-pointer" for="goals-toggle">
+                            <h3 class="pixel-header text-white text-xl">DAILY.QUESTS</h3>
+                            <span class="material-symbols-outlined text-gray-400 arrow-icon text-3xl">chevron_right</span>
+                        </label>
+                        <input type="checkbox" id="goals-toggle" class="hidden">
+                        <button id="add-quest-btn" class="ml-4 w-8 h-8 flex items-center justify-center rounded-full bg-secondary/20 border-2 border-secondary/50 text-secondary hover:bg-secondary/40 transition-colors"><span class="material-symbols-outlined">add</span></button>
+                    </div>
+                    <div id="goals-list" class="rounded-lg bg-card-bg backdrop-blur-md border-2 border-border-color flex flex-col p-2"></div>
+                </div>
+            </div>
+
+            <div class="flex gap-2 border-t-2 border-border-color bg-black/50 backdrop-blur-md px-2 pb-3 pt-2">
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-primary" href="#"><span class="material-symbols-outlined text-primary text-3xl">home</span><p class="text-primary text-sm font-header text-[10px] leading-normal tracking-tighter">Home</p></a>
+                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">menu_book</span><p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Study</p></a>
+                <!-- Inside the bottom navbar div -->
+<a id="open-achievements-btn" class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500 cursor-pointer" href="#"> <!-- Added ID and cursor-pointer -->
+    <span class="material-symbols-outlined text-gray-500 text-3xl">psychology</span>
+    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Skills</p>
+</a>
             </div>
         </div>
-        <!-- Recurring Reminder -->
-        <div class="flex items-center gap-3 p-3 rounded-lg bg-cyan-500/10 border-2 border-cyan-500/50">
-            <span class="material-symbols-outlined text-cyan-400 text-3xl">autorenew</span>
-            <div>
-                <p class="text-white text-lg">Recurring Transfer to Savings</p>
-                <p class="text-gray-400 text-sm">Scheduled for Friday - $250.00</p>
+    </div>
+
+    <!-- Authentication Overlay (VISIBLE BY DEFAULT) -->
+    <div id="auth-container" class="fixed inset-0 z-50 bg-background-dark/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4">
+            <h3 class="pixel-header text-white text-2xl text-center">[ ACCESS TERMINAL ]</h3>
+            <div class="flex border-b-2 border-border-color"><button id="login-tab-btn" class="flex-1 pixel-header text-lg py-2 border-b-4 border-secondary text-white">LOGIN</button><button id="signup-tab-btn" class="flex-1 pixel-header text-lg py-2 border-b-4 border-transparent text-gray-500">SIGN UP</button></div>
+            <div class="mt-2">
+                <form id="login-form" class="flex flex-col gap-4"><input type="email" id="login-email" placeholder="email@address.com" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><input type="password" id="login-password" placeholder="password" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">ACCESS</button></form>
+                <form id="signup-form" class="hidden flex-col gap-4"><input type="email" id="signup-email" placeholder="email@address.com" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><input type="password" id="signup-password" placeholder="password (min. 6 characters)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">CREATE ACCOUNT</button></form>
             </div>
+            <p id="auth-error" class="text-accent text-center h-4"></p>
+        </div>
+    </div>
+
+    <!-- MODALS (All hidden by default) -->
+    <div id="add-reminder-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4"><div class="w-full max-w-md bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4"><div class="flex items-center justify-between"><h3 class="pixel-header text-white text-xl">NEW.REMINDER</h3><button id="close-modal-btn" class="text-gray-400 hover:text-white"><span class="material-symbols-outlined text-3xl">close</span></button></div><form id="reminder-form" class="flex flex-col gap-4"><input type="text" id="reminder-title" placeholder="Reminder Title (e.g., Pay Rent)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><input type="text" id="reminder-details" placeholder="Details (e.g., Due in 3 days - $1200)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><div><label for="reminder-type" class="text-gray-400 mb-2 block">Type:</label><select id="reminder-type" class="w-full bg-background-dark border border-border-color rounded p-2 text-white"><option value="upcoming">Upcoming</option><option value="overdue">Overdue</option><option value="recurring">Recurring</option></select></div><button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">ADD REMINDER</button></form></div></div>
+    <div id="add-quest-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4"><div class="w-full max-w-md bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4"><div class="flex items-center justify-between"><h3 class="pixel-header text-white text-xl">NEW.QUEST</h3><button id="close-quest-modal-btn" class="text-gray-400 hover:text-white"><span class="material-symbols-outlined text-3xl">close</span></button></div><form id="quest-form" class="flex flex-col gap-4"><input type="text" id="quest-name" placeholder="Quest Name (e.g., Practice Guitar)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><input type="number" id="quest-xp" placeholder="XP Value (e.g., 50)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">ADD QUEST</button></form></div></div>
+    <div id="edit-quest-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4"><div class="w-full max-w-md bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4"><div class="flex items-center justify-between"><h3 class="pixel-header text-white text-xl">EDIT.QUEST</h3><button id="close-edit-quest-modal-btn" class="text-gray-400 hover:text-white"><span class="material-symbols-outlined text-3xl">close</span></button></div><form id="edit-quest-form" class="flex flex-col gap-4"><input type="hidden" id="edit-quest-id"><input type="text" id="edit-quest-name" placeholder="Quest Name" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><input type="number" id="edit-quest-xp" placeholder="XP Value" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary"><button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">UPDATE QUEST</button></form></div></div>
+
+
+    <!-- ===  Modal Start === -->
+<div id="level-up-modal" class="hidden fixed top-5 right-5 z-50">
+    <div class="bg-card-bg border-2 border-secondary shadow-lg shadow-secondary/50 rounded-lg p-4 flex items-center gap-4">
+        <span class="material-symbols-outlined text-secondary text-4xl animate-pulse">military_tech</span>
+        <div>
+            <h3 class="pixel-header text-secondary text-lg">LEVEL UP!</h3>
+            <p id="level-up-text" class="text-white text-xl">You are now LVL: 6</p>
         </div>
     </div>
 </div>
-<!-- === REMINDER.SYS SECTION END === -->
-
-                <div class="mt-6 flex-grow">
-                    <input checked="" class="hidden" id="goals-toggle" type="checkbox" />
-                    <label class="flex items-center justify-between cursor-pointer px-1 mb-3" for="goals-toggle">
-                        <h3 class="pixel-header text-white text-xl">DAILY.QUESTS</h3><span class="material-symbols-outlined text-gray-400 arrow-icon text-3xl">chevron_right</span>
-                    </label>
-                    <div class="rounded-lg bg-card-bg backdrop-blur-md border-2 border-border-color flex flex-col p-2" id="goals-list">
-                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="10" data-completed="true">
-                            <div class="flex items-center gap-3">
-                                <span class="material-symbols-outlined text-green-400 text-2xl">task_alt</span>
-                                <div>
-                                    <p class="text-white text-lg">Meditate for 10 minutes</p>
-                                    <p class="text-green-400 text-sm">+10 XP</p>
-                                </div>
-                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
-                        </div>
-                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="20" data-completed="false">
-                            <div class="flex items-center gap-3">
-                                <span class="material-symbols-outlined text-gray-500 text-2xl">radio_button_unchecked</span>
-                                <div>
-                                    <p class="text-white text-lg">Read one chapter</p>
-                                    <p class="text-gray-400 text-sm">+20 XP</p>
-                                </div>
-                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
-                        </div>
-                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="50" data-completed="false">
-                            <div class="flex items-center gap-3">
-                                <span class="material-symbols-outlined text-gray-500 text-2xl">radio_button_unchecked</span>
-                                <div>
-                                    <p class="text-white text-lg">30-min workout</p>
-                                    <p class="text-gray-400 text-sm">+50 XP</p>
-                                </div>
-                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
-                        </div>
-                        <div class="goal-item flex items-center justify-between p-2 cursor-pointer hover:bg-teal-400/10 transition-colors duration-200" data-xp="100" data-completed="false">
-                             <div class="flex items-center gap-3">
-                                <span class="material-symbols-outlined text-gray-500 text-2xl">radio_button_unchecked</span>
-                                <div>
-                                    <p class="text-white text-lg">Code for 1 hour</p>
-                                    <p class="text-gray-400 text-sm">+100 XP</p>
-                                </div>
-                            </div><span class="material-symbols-outlined text-gray-500">arrow_forward_ios</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="flex gap-2 border-t-2 border-border-color bg-black/50 backdrop-blur-md px-2 pb-3 pt-2">
-                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-primary" href="#"><span class="material-symbols-outlined text-primary text-3xl" style="text-shadow: 0 0 8px var(--tw-shadow-color);">home</span>
-                    <p class="text-primary text-sm font-header text-[10px] leading-normal tracking-tighter">Home</p>
-                </a>
-                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">menu_book</span>
-                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Study</p>
-                </a>
-                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">fitness_center</span>
-                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Workout</p>
-                </a>
-                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">psychology</span>
-                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Skills</p>
-                </a>
-                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">savings</span>
-                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">Finance</p>
-                </a>
-                <a class="flex flex-1 flex-col items-center justify-end gap-1 text-gray-500" href="#"><span class="material-symbols-outlined text-gray-500 text-3xl">smart_toy</span>
-                    <p class="text-gray-500 text-sm font-header text-[10px] leading-normal tracking-tighter">AI</p>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <!-- === Add Reminder Modal Start === -->
-<div id="add-reminder-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4">
+<!-- === Level Up Modal End === -->
+    
+    <!-- === Achievements Modal Start === -->
+<div id="achievements-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-card-bg border-2 border-border-color rounded-lg p-6 flex flex-col gap-4">
         <div class="flex items-center justify-between">
-            <h3 class="pixel-header text-white text-xl">NEW.REMINDER</h3>
-            <button id="close-modal-btn" class="text-gray-400 hover:text-white">
+            <h3 class="pixel-header text-white text-xl">[ ACHIEVEMENT LOG ]</h3>
+            <button id="close-achievements-modal-btn" class="text-gray-400 hover:text-white">
                 <span class="material-symbols-outlined text-3xl">close</span>
             </button>
         </div>
-        <form id="reminder-form" class="flex flex-col gap-4">
-            <input type="text" id="reminder-title" placeholder="Reminder Title (e.g., Pay Rent)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary focus:border-secondary">
-            <input type="text" id="reminder-details" placeholder="Details (e.g., Due in 3 days - $1200)" required class="w-full bg-background-dark border border-border-color rounded p-2 text-white placeholder-gray-500 focus:ring-2 focus:ring-secondary focus:border-secondary">
-            <div>
-                <label for="reminder-type" class="text-gray-400 mb-2 block">Type:</label>
-                <select id="reminder-type" class="w-full bg-background-dark border border-border-color rounded p-2 text-white">
-                    <option value="upcoming">Upcoming</option>
-                    <option value="overdue">Overdue</option>
-                    <option value="recurring">Recurring</option>
-                </select>
-            </div>
-            <button type="submit" class="w-full bg-secondary/80 text-background-dark font-bold py-2 rounded hover:bg-secondary transition-colors pixel-header">ADD REMINDER</button>
-        </form>
+        <div id="achievements-list" class="grid grid-cols-2 sm:grid-cols-3 gap-4 max-h-[60vh] overflow-y-auto pr-2">
+            <!-- Achievements will be loaded here by JavaScript -->
+            <p class="text-gray-500 italic col-span-full">No achievements unlocked yet...</p>
+        </div>
     </div>
 </div>
-<!-- === Add Reminder Modal End === -->
+<!-- === Achievements Modal End === -->
 
-    <script>
-        // --- APPLICATION STATE ---
-        const appState = {
-            level: 5,
-            currentXp: 500,
-            xpToNextLevel: 1000,
-            streak: 12,
-            currentMode: 'focus',
-            uptimeSeconds: 12197, // Represents 03:23:17 (3*3600 + 23*60 + 17)
-            reminders: [
-                { id: 1, title: 'OVERDUE: Electricity Bill', details: 'Due: 2 days ago - $75.50', type: 'overdue', completed: false },
-                { id: 2, title: 'UPCOMING: Rent Payment', details: 'Due in 3 days - $1200.00', type: 'upcoming', completed: false },
-                { id: 3, title: 'Recurring Transfer to Savings', details: 'Scheduled for Friday - $250.00', type: 'recurring', completed: false },
-            ]
-        };
+<!-- === Achievement Unlocked Notification Start === -->
+<div id="achievement-unlocked-toast" class="hidden fixed bottom-5 left-5 z-50">
+    <div class="bg-card-bg border-2 border-primary shadow-lg shadow-primary/50 rounded-lg p-4 flex items-center gap-3">
+        <span id="achievement-toast-icon" class="material-symbols-outlined text-primary text-3xl">emoji_events</span> <!-- Trophy Icon -->
+        <div>
+            <h3 class="pixel-header text-primary text-md">ACHIEVEMENT UNLOCKED!</h3>
+            <p id="achievement-toast-name" class="text-white text-lg">Achievement Name Here</p>
+        </div>
+    </div>
+</div>
+<!-- === Achievement Unlocked Notification End === -->
 
-        // --- DOM ELEMENTS ---
-        const xpLevelText = document.getElementById('xp-level-text');
-        const xpProgressText = document.getElementById('xp-progress-text');
-        const xpProgressBar = document.getElementById('xp-progress-bar');
-        const streakText = document.getElementById('streak-text');
-        const questItems = document.querySelectorAll('.goal-item');
-        const addReminderBtn = document.querySelector('.mb-6 .flex button');
-        const addReminderModal = document.getElementById('add-reminder-modal');
-        const closeModalBtn = document.getElementById('close-modal-btn');
-        const reminderForm = document.getElementById('reminder-form');
-        const reminderList = document.getElementById('reminder-list');
 
-        const focusBtn = document.getElementById('focus-btn');
-        const chillBtn = document.getElementById('chill-btn');
-        const toggleBg = document.getElementById('toggle-bg');
-        const sysModeText = document.getElementById('sys-mode');
-        const sysUptimeText = document.getElementById('sys-uptime');
 
-        const xpCard = document.getElementById('xp-card');
-        const xpTitle = xpCard.querySelector('h2');
-        const xpIcon = xpCard.querySelector('.material-symbols-outlined');
-        const xpProgressBarBorder = xpCard.querySelector('.w-full.bg-gray-700\\/50.rounded-none.h-2.mt-2.border'); // Needs escaping for /
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+
+    // --- FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+  apiKey: "AIzaSyCgNCeAXUA7waWzBYogxXan-bGlfYSBXFc",
+  authDomain: "webapp-f586f.firebaseapp.com",
+  projectId: "webapp-f586f",
+  storageBucket: "webapp-f586f.firebasestorage.app",
+  messagingSenderId: "132259587235",
+  appId: "1:132259587235:web:de450330726017b9d48b16"
+};
+
+    // Initialize Firebase Services
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    let stateDocRef;
+    let uptimeInterval;
+    let currentSessionUptime = 0;
+
+    const defaultState = {
+        level: 1, currentXp: 0, xpToNextLevel: 100, streak: 0, currentMode: 'focus',
+        reminders: [],
+        quests: [
+            { id: Date.now() + 1, name: 'Meditate for 10 minutes', xp: 10, completed: false },
+            { id: Date.now() + 2, name: 'Read one chapter', xp: 20, completed: false },
+        ],
+        lastStreakUpdate: null,
+        unlockedAchievements: {},
+        currentMood: 'NEUTRAL',
+        dailyXpEarned: 0
+    };
+    let appState = { ...defaultState };
+
+
+
+    // --- ACHIEVEMENT DEFINITIONS ---
+       const achievements = [
+            { id: 'streak3', name: 'On a Roll!', description: 'Maintain a 3-day streak.', criteria: { streak: 3 }, icon: 'local_fire_department' }, // Fire icon
+            { id: 'streak7', name: 'Consistent Coder', description: 'Maintain a 7-day streak.', criteria: { streak: 7 }, icon: 'calendar_month' }, // Calendar icon
+            { id: 'level5', name: 'Level 5 Operator', description: 'Reach Level 5.', criteria: { level: 5 }, icon: 'star' }, // Star icon
+            { id: 'level10', name: 'Terminal Velocity', description: 'Reach Level 10.', criteria: { level: 10 }, icon: 'rocket_launch' } // Rocket icon
+        ];
+
+        // --- MOOD DEFINITIONS ---
+        const moods = [
+            { name: 'HAPPY', colorClass: 'primary', glowClass: 'glow-amber', icon: 'sentiment_very_satisfied' },
+            { name: 'MOTIVATED', colorClass: 'secondary', glowClass: 'glow-teal', icon: 'bolt' },
+            { name: 'CALM', colorClass: 'tertiary', glowClass: 'glow-purple', icon: 'self_improvement' },
+            { name: 'TIRED', colorClass: 'gray-500', glowClass: 'none', icon: 'battery_alert' }, // Using gray, no glow
+            { name: 'NEUTRAL', colorClass: 'gray-400', glowClass: 'none', icon: 'sentiment_neutral' } // Using gray, no glow
+        ];
+        let currentMoodIndex = 4; // Start at Neutral
         
-        const focusRelaxCard = document.getElementById('focus-relax-card');
-        const focusRelaxTitle = document.getElementById('focus-relax-title');
-        const focusRelaxIcon = document.getElementById('focus-relax-icon');
-        const focusRelaxSubtitle = document.getElementById('focus-relax-subtitle');
 
-        const moodCard = document.getElementById('mood-card');
+    // --- DOM ELEMENTS ---
+    const dashboardContainer = document.getElementById('dashboard-container');
+    const authContainer = document.getElementById('auth-container');
+    const loginTabBtn = document.getElementById('login-tab-btn');
+    const signupTabBtn = document.getElementById('signup-tab-btn');
+    const loginForm = document.getElementById('login-form');
+    const signupForm = document.getElementById('signup-form');
+    const authError = document.getElementById('auth-error');
+    const logoutBtn = document.getElementById('logout-btn');
+    const xpLevelText = document.getElementById('xp-level-text');
+    const xpProgressText = document.getElementById('xp-progress-text');
+    const xpProgressBar = document.getElementById('xp-progress-bar');
+    const streakText = document.getElementById('streak-text');
+    const goalsListContainer = document.getElementById('goals-list');
+    const goalsToggle = document.getElementById('goals-toggle');
+    const addReminderBtn = document.getElementById('add-reminder-btn');
+    const addReminderModal = document.getElementById('add-reminder-modal');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const reminderForm = document.getElementById('reminder-form');
+    const reminderList = document.getElementById('reminder-list');
+    const addQuestBtn = document.getElementById('add-quest-btn');
+    const addQuestModal = document.getElementById('add-quest-modal');
+    const closeQuestModalBtn = document.getElementById('close-quest-modal-btn');
+    const questForm = document.getElementById('quest-form');
+    const editQuestModal = document.getElementById('edit-quest-modal');
+    const closeEditQuestModalBtn = document.getElementById('close-edit-quest-modal-btn');
+    const editQuestForm = document.getElementById('edit-quest-form');
+    const xpCard = document.getElementById('xp-card'); const focusRelaxCard = document.getElementById('focus-relax-card'); const moodCard = document.getElementById('mood-card'); const streakCard = document.getElementById('streak-card');
+    const focusBtn = document.getElementById('focus-btn'); const chillBtn = document.getElementById('chill-btn'); const toggleBg = document.getElementById('toggle-bg'); const sysModeText = document.getElementById('sys-mode'); const sysUptimeText = document.getElementById('sys-uptime');
+
+    const loaderContainer = document.getElementById('loader-container');
+    const saveStatus = document.getElementById('save-status');
+    const sysStatus = document.getElementById('sys-status'); // We also need the original status
+    const levelUpModal = document.getElementById('level-up-modal');
+        const levelUpText = document.getElementById('level-up-text');
+    const greetingText = document.getElementById('greeting-text');
+        const weatherInfo = document.getElementById('weather-info');
+        const weatherIcon = document.getElementById('weather-icon');
+        const weatherTemp = document.getElementById('weather-temp');    
+
+    const achievementsModal = document.getElementById('achievements-modal');
+        const closeAchievementsModalBtn = document.getElementById('close-achievements-modal-btn');
+        const achievementsList = document.getElementById('achievements-list');
+        const openAchievementsBtn = document.getElementById('open-achievements-btn');
+    
+    const achievementToast = document.getElementById('achievement-unlocked-toast');
+        const achievementToastIcon = document.getElementById('achievement-toast-icon');
+        const achievementToastName = document.getElementById('achievement-toast-name');
+    const xpRadarChart = document.getElementById('xp-radar-chart');
+    const moodDisplay = document.getElementById('mood-display');
+        const moodText = document.getElementById('mood-text'); // Ensure this is also defined
+        const moodIcon = document.getElementById('mood-icon');
         const moodTitle = moodCard.querySelector('h2');
-        const moodIcon = moodCard.querySelector('.material-symbols-outlined');
+    const pixelCompanion = document.getElementById('pixel-companion');
+    
 
-        const streakCard = document.getElementById('streak-card');
-        const streakTitle = streakCard.querySelector('h2');
-        const streakIcon = streakCard.querySelector('.material-symbols-outlined');
-
-        // --- CORE FUNCTIONS ---
-
-        // Function to update the entire UI based on the current appState
-        function updateUI() {
-            // Update XP text and level
-            xpLevelText.textContent = `LVL:${appState.level}`;
-            xpProgressText.textContent = `${appState.currentXp} / ${appState.xpToNextLevel}`;
-
-            // Update XP progress bar width
-            const progressPercentage = (appState.currentXp / appState.xpToNextLevel) * 100;
-            xpProgressBar.style.width = `${progressPercentage}%`;
+    // --- FIREBASE FUNCTIONS ---
+    async function saveState() { 
+            if (!stateDocRef) {
+                console.log("saveState aborted: User not logged in (no stateDocRef)."); // <-- ADD LOG
+                return; 
+            }
+            console.log("saveState called. Attempting to save..."); // <-- ADD LOG
+            // Log the specific data points we are troubleshooting
+            console.log(`Saving Quests: ${JSON.stringify(appState.quests)}`); // <-- ADD LOG
+            console.log(`Saving Streak: ${appState.streak}, Last Update: ${appState.lastStreakUpdate}`); // <-- ADD LOG
             
-            // Update streak text
-            streakText.textContent = appState.streak;
+            sysStatus.classList.add('hidden'); saveStatus.classList.remove('hidden'); 
+            try { 
+                await stateDocRef.set(appState); 
+                console.log("Firebase setDoc completed successfully."); // <-- ADD LOG
+                setTimeout(() => { sysStatus.classList.remove('hidden'); saveStatus.classList.add('hidden'); }, 500); 
+            } catch (e) { 
+                console.error("Firebase saveState FAILED:", e); // <-- ADD LOG
+                sysStatus.classList.remove('hidden'); saveStatus.classList.add('hidden');
+            } 
         }
 
-        // --- NEW --- Function to update only the uptime clock
-        function updateUptimeDisplay() {
-            const hours = Math.floor(appState.uptimeSeconds / 3600);
-            const minutes = Math.floor((appState.uptimeSeconds % 3600) / 60);
-            const seconds = appState.uptimeSeconds % 60;
-            sysUptimeText.textContent = `UPTIME: ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-        }
+    
+    async function loadState(userId) {
+            stateDocRef = db.collection("users").doc(userId);
+            try {
+                const doc = await stateDocRef.get();
+                if (doc.exists) {
+                    console.log("Document exists. Data:", JSON.stringify(doc.data()));
+                    const loadedData = doc.data();
+                    // Ensure essential arrays/objects exist before merging
+                    loadedData.quests = loadedData.quests || [];
+                    loadedData.reminders = loadedData.reminders || [];
+                    loadedData.unlockedAchievements = loadedData.unlockedAchievements || {};
+                    
+                    appState = { ...defaultState, ...loadedData };
+                    console.log("appState merged with loaded data:", JSON.stringify(appState));
 
-        // Function to check for and handle level ups
-        function checkForLevelUp() {
-            // Use a 'while' loop to handle multiple level-ups at once
-            while (appState.currentXp >= appState.xpToNextLevel) {
-                // Level up!
-                appState.level++;
-                
-                // Carry over extra XP
-                const extraXp = appState.currentXp - appState.xpToNextLevel;
-                appState.currentXp = extraXp;
+                    // --- Corrected Daily Reset Logic ---
+                    const today = new Date().toISOString().slice(0, 10);
+                    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1); const yesterdayStr = yesterday.toISOString().slice(0, 10);
 
-                // Increase XP requirement for the next level (e.g., by 50%)
-                appState.xpToNextLevel = Math.floor(appState.xpToNextLevel * 1.5);
+                    console.log(`Checking streak reset: Last update=${appState.lastStreakUpdate}, Today=${today}, Yesterday=${yesterdayStr}`);
+                    if (appState.lastStreakUpdate && appState.lastStreakUpdate !== today && appState.lastStreakUpdate !== yesterdayStr) {
+                        console.log("!!! Streak broken! Resetting streak to 0.");
+                        appState.streak = 0;
+                        // We also need to reset dailyXpEarned if streak is broken, although it's not currently used for saving
+                        // appState.dailyXpEarned = 0;
+                    }
 
-                // Optional: Add a visual effect for leveling up
-                const xpCard = document.getElementById('xp-level-text').closest('.rounded-lg');
-                xpCard.classList.add('animate-pulse');
-                setTimeout(() => {
-                    xpCard.classList.remove('animate-pulse');
-                }, 1000); // Remove the glow after 1 second
+                    // *** We no longer reset quest 'completed' status here. ***
+                    // We trust the loaded state. The checkAndUpdateStreak handles saving daily XP
+                    // and updating lastStreakUpdate ONLY when ALL quests are done.
+                    // If it IS a new day, quests will simply load as 'false' if they weren't completed yesterday,
+                    // or be reset visually later if needed.
+
+                    // --- End Corrected Logic ---
+
+                    currentMoodIndex = moods.findIndex(m => m.name === appState.currentMood);
+                    if (currentMoodIndex === -1) currentMoodIndex = 4;
+
+                } else {
+                     console.log("Document does not exist. Using default state and saving.");
+                     appState = { ...defaultState };
+                     currentMoodIndex = 4;
+                     await saveState(); // Save default state for new user
+                }
+                console.log("loadState finished successfully.");
+            } catch (e) {
+                console.error("Error in loadState:", e);
+                console.log("loadState finished with ERROR. Resetting to default state.");
+                appState = {...defaultState};
+                currentMoodIndex = 4;
             }
         }
+    
+    // --- CORE UI & LOGIC FUNCTIONS ---
+    function updateUI() { xpLevelText.textContent = `LVL:${appState.level}`; xpProgressText.textContent = `${appState.currentXp} / ${appState.xpToNextLevel}`; const progress = (appState.currentXp / appState.xpToNextLevel) * 100; xpProgressBar.style.width = `${progress}%`; streakText.textContent = appState.streak; }
+    function updateUptimeDisplay() { const h = Math.floor(currentSessionUptime / 3600); const m = Math.floor((currentSessionUptime % 3600) / 60); const s = currentSessionUptime % 60; sysUptimeText.textContent = `UPTIME: ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
+    function toggleQuestAppearance(questEl, isCompleted) { const icon = questEl.querySelector('.material-symbols-outlined'); const xpText = questEl.querySelector('p:last-child'); if (isCompleted) { icon.textContent = 'task_alt'; icon.classList.remove('text-gray-500'); icon.classList.add('text-green-400'); xpText.classList.remove('text-gray-400'); xpText.classList.add('text-green-400'); } else { icon.textContent = 'radio_button_unchecked'; icon.classList.remove('text-green-400'); icon.classList.add('text-gray-500'); xpText.classList.remove('text-green-400'); xpText.classList.add('text-gray-400'); } }
+    function renderReminders() { reminderList.innerHTML = ''; const typeStyles = { overdue: { icon: 'error', color: 'red', font: 'font-bold' }, upcoming: { icon: 'warning', color: 'orange', font: '' }, recurring: { icon: 'autorenew', color: 'cyan', font: '' } }; appState.reminders.forEach(reminder => { const styles = typeStyles[reminder.type] || typeStyles.upcoming; const completedClasses = reminder.completed ? 'opacity-50 line-through' : ''; const reminderHTML = `<div class="flex items-center justify-between p-3 rounded-lg bg-${styles.color}-500/10 border-2 border-${styles.color}-500/50 ${completedClasses}"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-${styles.color}-400 text-3xl">${styles.icon}</span><div><p class="text-white text-lg ${styles.font}">${reminder.title}</p><p class="text-gray-400 text-sm">${reminder.details}</p></div></div><div class="flex items-center gap-2"><button data-action="complete" data-id="${reminder.id}" class="text-green-400 hover:text-white"><span class="material-symbols-outlined">${reminder.completed ? 'undo' : 'check_circle'}</span></button><button data-action="delete" data-id="${reminder.id}" class="text-red-400 hover:text-white"><span class="material-symbols-outlined">delete</span></button></div></div>`; reminderList.insertAdjacentHTML('beforeend', reminderHTML); }); }
+   
+        // NOTE: Removed 'async' keyword again
+        function checkAndUpdateStreak() {
+            console.log("--- checkAndUpdateStreak running ---");
+            console.log(`State BEFORE check: Streak=${appState.streak}, LastUpdate=${appState.lastStreakUpdate}`);
+            console.log("Quests:", JSON.stringify(appState.quests.map(q => q.completed)));
 
-        // Function to handle toggling a quest's appearance
-        function toggleQuestAppearance(questElement, isCompleted) {
-            const icon = questElement.querySelector('.material-symbols-outlined');
-            const xpText = questElement.querySelector('.text-sm');
+            const allQuestsDone = appState.quests && appState.quests.length > 0 && appState.quests.every(q => q.completed);
+            console.log("All quests done?", allQuestsDone);
+            if (!allQuestsDone) {
+                 console.log("-> Not all done. No streak update needed.");
+                 return; // Only update streak logic if ALL are complete
+            }
 
-            if (isCompleted) {
-                icon.textContent = 'task_alt'; // Icon for completed
-                icon.classList.remove('text-gray-500');
-                icon.classList.add('text-green-400');
-                xpText.classList.remove('text-gray-400');
-                xpText.classList.add('text-green-400');
+            const today = new Date().toISOString().slice(0, 10);
+            const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1); const yesterdayStr = yesterday.toISOString().slice(0, 10);
+            console.log(`Today=${today}, Yesterday=${yesterdayStr}, LastUpdate=${appState.lastStreakUpdate}`);
+
+            // If already updated today, do nothing
+            if (appState.lastStreakUpdate === today) {
+                console.log("-> Already updated today.");
+                return;
+            }
+
+            // --- Simplified Streak Logic ---
+            if (appState.lastStreakUpdate === yesterdayStr) {
+                // Continued streak
+                console.log("Continuing streak.");
+                appState.streak++;
+                appState.lastStreakUpdate = today; // Update date
+                 if (appState.streak > (appState.highestStreak || 0)) { appState.highestStreak = appState.streak; }
+                triggerCompanionCelebration();
             } else {
-                icon.textContent = 'radio_button_unchecked'; // Icon for incomplete
-                icon.classList.remove('text-green-400');
-                icon.classList.add('text-gray-500');
-                xpText.classList.remove('text-green-400');
-                xpText.classList.add('text-gray-400');
+                // Broke streak OR first time completing all quests today
+                console.log("Starting new streak (or first completion). Setting streak to 1.");
+                appState.streak = 1;
+                appState.lastStreakUpdate = today; // Update date
+                if (appState.streak > (appState.highestStreak || 0)) { appState.highestStreak = appState.streak; }
+                // Optionally trigger celebration even for streak = 1
+                triggerCompanionCelebration(); 
             }
+            // --- End Simplified Logic ---
+
+            console.log(`State AFTER check: Streak=${appState.streak}, LastUpdate=${appState.lastStreakUpdate}`);
+
+            // Update related UI immediately
+            checkAchievements();
+            updateUI();
+            drawRadarChart();
+            
+            // REMOVED ALL saveState() calls from here.
+            console.log("--- checkAndUpdateStreak finished ---");
         }
 
-        // --- NEW --- Function to update the toggle switch UI
-        function updateToggleUI() {
+        // --- NEW Helper function to trigger celebration ---
+        function triggerCompanionCelebration() {
+            const svg = pixelCompanion.querySelector('svg');
+             if(svg) {
+                svg.classList.add('companion-celebrate');
+                setTimeout(() => {
+                    svg.classList.remove('companion-celebrate');
+                }, 800); // Duration of the celebration animation
+             }
+        }   
+    function renderQuests() { goalsListContainer.innerHTML = ''; appState.quests.forEach(quest => { const questHTML = `<div class="goal-item flex items-center justify-between p-2 group" data-id="${quest.id}"><div class="flex items-center gap-3 cursor-pointer flex-grow"><span class="material-symbols-outlined text-2xl"></span><div><p class="text-white text-lg">${quest.name}</p><p class="text-sm">+${quest.xp} XP</p></div></div><div class="actions flex items-center gap-2 pl-2"><button data-action="edit" class="text-gray-400 hover:text-secondary"><span class="material-symbols-outlined">edit</span></button><button data-action="delete" class="text-gray-400 hover:text-accent"><span class="material-symbols-outlined">delete_forever</span></button></div></div>`; goalsListContainer.insertAdjacentHTML('beforeend', questHTML); const questElement = goalsListContainer.lastElementChild; toggleQuestAppearance(questElement, quest.completed); }); }
+
+
+    function updateToggleUI() {
+            const xpTitle = xpCard.querySelector('h2');
+            const xpIcon = xpCard.querySelector('.material-symbols-outlined');
+            const xpProgressBarBorder = xpCard.querySelector('.w-full.bg-gray-700\\/50');
+            const focusRelaxTitle = focusRelaxCard.querySelector('h2');
+            const focusRelaxIcon = focusRelaxCard.querySelector('.material-symbols-outlined');
+            const focusRelaxSubtitle = focusRelaxCard.querySelector('p:last-child');
+            const moodTitle = moodCard.querySelector('h2');
+            const moodIcon = moodCard.querySelector('.material-symbols-outlined');
+            const streakTitle = streakCard.querySelector('h2');
+            const streakIcon = streakCard.querySelector('.material-symbols-outlined');
 
             sysModeText.textContent = `MODE: ${appState.currentMode.toUpperCase()}_ENGAGED`;
 
-           if (appState.currentMode === 'focus') {
+            if (appState.currentMode === 'focus') {
                 toggleBg.style.transform = 'translateX(0%)';
                 focusBtn.classList.remove('text-gray-400');
                 focusBtn.classList.add('text-background-dark');
                 chillBtn.classList.add('text-gray-400');
                 chillBtn.classList.remove('text-background-dark');
 
-                // Apply Focus Mode Colors (Amber, Teal, Pink, Orange)
-                // XP Card
+                // Apply Focus Mode Colors
                 xpCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-amber border-amber-400/50';
                 xpTitle.className = 'pixel-header text-amber-300 text-lg';
                 xpIcon.className = 'material-symbols-outlined text-amber-300 text-3xl';
@@ -402,7 +595,6 @@
                 xpProgressBar.style.boxShadow = '0 0 5px rgba(255, 191, 0, 0.7)';
                 xpProgressBarBorder.className = 'w-full bg-gray-700/50 rounded-none h-2 mt-2 border border-amber-300/50';
                 
-                // Focus/Relax Card
                 focusRelaxCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-teal border-teal-400/50';
                 focusRelaxTitle.textContent = 'FOCUS';
                 focusRelaxTitle.className = 'pixel-header text-teal-300 text-lg';
@@ -410,12 +602,10 @@
                 focusRelaxIcon.className = 'material-symbols-outlined text-teal-300 text-3xl';
                 focusRelaxSubtitle.textContent = 'Session Avg';
 
-                // Mood Card
                 moodCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-pink border-2 border-pink-400/50';
                 moodTitle.className = 'pixel-header text-pink-300 text-lg';
                 moodIcon.className = 'material-symbols-outlined text-pink-300 text-3xl';
 
-                // Streak Card
                 streakCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-orange border-2 border-orange-400/50';
                 streakTitle.className = 'pixel-header text-orange-300 text-lg';
                 streakIcon.className = 'material-symbols-outlined text-orange-400 text-3xl';
@@ -427,8 +617,7 @@
                 focusBtn.classList.add('text-gray-400');
                 focusBtn.classList.remove('text-background-dark');
 
-                // Apply Chill Mode Colors (Pink, Purple)
-                // XP Card
+                // Apply Chill Mode Colors
                 xpCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-pink border-pink-400/50';
                 xpTitle.className = 'pixel-header text-pink-300 text-lg';
                 xpIcon.className = 'material-symbols-outlined text-pink-300 text-3xl';
@@ -436,187 +625,538 @@
                 xpProgressBar.style.boxShadow = '0 0 5px rgba(249, 38, 114, 0.7)';
                 xpProgressBarBorder.className = 'w-full bg-gray-700/50 rounded-none h-2 mt-2 border border-pink-400/50';
 
-                // Focus/Relax Card
                 focusRelaxCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-purple border-tertiary/50';
                 focusRelaxTitle.textContent = 'RELAX';
                 focusRelaxTitle.className = 'pixel-header text-tertiary text-lg';
-                focusRelaxIcon.textContent = 'self_improvement'; // Changed icon for chill mode
+                focusRelaxIcon.textContent = 'self_improvement';
                 focusRelaxIcon.className = 'material-symbols-outlined text-tertiary text-3xl';
                 focusRelaxSubtitle.textContent = 'Chill Rate';
 
-                // Mood Card (stays pink)
-                moodCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-amber border-2 border-amber-400/50'; // Swapped color for mood
+                moodCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 shadow-glow-amber border-2 border-amber-400/50';
                 moodTitle.className = 'pixel-header text-amber-300 text-lg';
                 moodIcon.className = 'material-symbols-outlined text-amber-300 text-3xl';
                 
-                // Streak Card
                 streakCard.className = 'flex flex-col gap-2 rounded-lg bg-card-bg backdrop-blur-md p-3 border-2 shadow-glow-purple border-tertiary/50';
                 streakTitle.className = 'pixel-header text-tertiary text-lg';
                 streakIcon.className = 'material-symbols-outlined text-tertiary text-3xl';
             }
-
-            sysModeText.textContent = `MODE: ${appState.currentMode.toUpperCase()}_ENGAGED`;
-            
-            const hours = Math.floor(appState.uptimeSeconds / 3600);
-            const minutes = Math.floor((appState.uptimeSeconds % 3600) / 60);
-            const seconds = appState.uptimeSeconds % 60;
-            sysUptimeText.textContent = `UPTIME: ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
         }
 
+        function checkForLevelUp() {
+            // Use a 'while' loop in case of multiple level ups from one quest
+            while (appState.currentXp >= appState.xpToNextLevel) {
+                appState.level++;
+                appState.currentXp -= appState.xpToNextLevel;
+                appState.xpToNextLevel = Math.floor(appState.xpToNextLevel * 1.5);
 
-        // --- Function to render all reminders from the appState ---
-        function renderReminders() {
-            reminderList.innerHTML = ''; // Clear the current list
-
-            const typeStyles = {
-                overdue: { icon: 'error', color: 'red', font: 'font-bold' },
-                upcoming: { icon: 'warning', color: 'orange', font: '' },
-                recurring: { icon: 'autorenew', color: 'cyan', font: '' }
-            };
-
-            appState.reminders.forEach(reminder => {
-                const styles = typeStyles[reminder.type] || typeStyles.upcoming;
+                // --- NEW: Trigger Level Up Animation ---
+                levelUpText.textContent = `You are now LVL: ${appState.level}`;
+                levelUpModal.classList.remove('hidden');
                 
-                // --- NEW --- Add visual styles for completed items
-                const completedClasses = reminder.completed ? 'opacity-50 line-through' : '';
-
-                const reminderHTML = `
-                    <div class="flex items-center justify-between p-3 rounded-lg bg-${styles.color}-500/10 border-2 border-${styles.color}-500/50 ${completedClasses}">
-                        <div class="flex items-center gap-3">
-                            <span class="material-symbols-outlined text-${styles.color}-400 text-3xl">${styles.icon}</span>
-                            <div>
-                                <p class="text-white text-lg ${styles.font}">${reminder.title}</p>
-                                <p class="text-gray-400 text-sm">${reminder.details}</p>
-                            </div>
-                        </div>
-                        <!-- === NEW: ACTION BUTTONS === -->
-                        <div class="flex items-center gap-2">
-                            <button data-action="complete" data-id="${reminder.id}" class="text-green-400 hover:text-white transition-colors">
-                                <span class="material-symbols-outlined">${reminder.completed ? 'undo' : 'check_circle'}</span>
-                            </button>
-                            <button data-action="delete" data-id="${reminder.id}" class="text-red-400 hover:text-white transition-colors">
-                                <span class="material-symbols-outlined">delete</span>
-                            </button>
-                        </div>
-                    </div>
-                `;
-                reminderList.insertAdjacentHTML('beforeend', reminderHTML);
-            });
+                // Add a temporary copy of the element to restart the animation
+                const newModal = levelUpModal.cloneNode(true);
+                levelUpModal.parentNode.replaceChild(newModal, levelUpModal);
+                
+                // Update the variable to point to the new element
+                const newLevelUpModal = document.getElementById('level-up-modal');
+                
+                setTimeout(() => {
+                    newLevelUpModal.classList.add('hidden');
+                }, 4000); // Hide the modal after the 4-second animation
+            }
         }
 
-        // --- EVENT LISTENERS ---
+        // --- NEW --- Function to update the greeting
+        function updateGreeting(userName) {
+            const currentHour = new Date().getHours();
+            let greeting = "Welcome";
+            if (currentHour < 12) {
+                greeting = "Good Morning";
+            } else if (currentHour < 18) {
+                greeting = "Good Afternoon";
+            } else {
+                greeting = "Good Evening";
+            }
+            greetingText.textContent = `${greeting}, ${userName}!`;
+        }
 
-        // --- NEW --- Toggle Switch Listeners
-        focusBtn.addEventListener('click', () => {
-            if (appState.currentMode === 'focus') return;
-            appState.currentMode = 'focus';
-            updateToggleUI();
+        function updateThemeBasedOnTime() {
+            const currentHour = new Date().getHours();
+            let accentColorHex = "#00FFFF"; // Default Teal
+            let glowShadowValue = "0 0 15px rgba(0, 255, 255, 0.3)"; // Default Teal Glow
+
+            if (currentHour >= 5 && currentHour < 12) { // Morning
+                accentColorHex = "#FFBF00"; // Amber
+                glowShadowValue = "0 0 15px rgba(255, 191, 0, 0.3)"; // Amber Glow
+            } else if (currentHour >= 12 && currentHour < 18) { // Afternoon
+                accentColorHex = "#00FFFF"; // Teal
+                glowShadowValue = "0 0 15px rgba(0, 255, 255, 0.3)"; // Teal Glow
+            } else if (currentHour >= 18 && currentHour < 22) { // Evening
+                accentColorHex = "#8A2BE2"; // Violet
+                glowShadowValue = "0 0 15px rgba(138, 43, 226, 0.3)"; // Purple Glow
+            } else { // Night (22:00 to 04:59)
+                accentColorHex = "#F92672"; // Pink
+                glowShadowValue = "0 0 15px rgba(249, 38, 114, 0.4)"; // Pink Glow
+            }
+            
+            // Directly update the CSS variables
+            document.documentElement.style.setProperty('--dynamic-accent-color', accentColorHex);
+            document.documentElement.style.setProperty('--dynamic-glow-shadow', glowShadowValue);
+            
+            // Force Tailwind to re-evaluate styles if needed (might not be necessary)
+             // No specific function call needed here, changing CSS vars should trigger updates.
+        }
+
+
+        // --- NEW --- Function to check for and unlock achievements
+       function checkAchievements() {
+            let newlyUnlocked = []; // Keep track of achievements unlocked in this check
+
+            achievements.forEach(ach => {
+                if (appState.unlockedAchievements[ach.id]) { return; } // Skip if already earned
+
+                let criteriaMet = true;
+                for (const key in ach.criteria) {
+                    if (!(appState[key] >= ach.criteria[key])) {
+                        criteriaMet = false; break;
+                    }
+                }
+
+                if (criteriaMet) {
+                    console.log(`Achievement Unlocked: ${ach.name}`);
+                    appState.unlockedAchievements[ach.id] = true;
+                    newlyUnlocked.push(ach); // Add to the list to notify
+                }
+            });
+
+            // If any new achievements were unlocked, save state and show notifications
+            if (newlyUnlocked.length > 0) {
+                saveState(); // Save the updated unlocked achievements
+
+                // Show notifications one by one with a small delay
+                newlyUnlocked.forEach((ach, index) => {
+                    setTimeout(() => {
+                        showAchievementNotification(ach);
+                    }, index * 4500); // Show each notification slightly after the previous one finishes
+                });
+            }
+        }
+
+        // --- NEW Helper function to show the notification ---
+        function showAchievementNotification(achievement) {
+             // Use achievement icon if available, otherwise default
+            achievementToastIcon.textContent = achievement.icon || 'emoji_events'; 
+            achievementToastName.textContent = achievement.name;
+            achievementToast.classList.remove('hidden');
+            achievementToast.classList.remove('level-up-modal'); // Remove old animation class if present
+            
+            // Force reflow to restart animation
+            void achievementToast.offsetWidth; 
+            
+            achievementToast.classList.add('level-up-modal'); // Add animation class (reusing level-up animation)
+
+            // No need for a separate timeout to hide, the animation handles it (ends faded out)
+            // If the animation doesn't hide it, add this:
+            // setTimeout(() => {
+            //     achievementToast.classList.add('hidden');
+            // }, 4000); 
+        }
+
+        // --- NEW --- Function to draw the XP Radar Chart
+        function drawRadarChart() {
+            const size = 100; // SVG viewBox size
+            const center = size / 2;
+            const radius = size * 0.4; // Radius of the outermost ring
+            const numAxes = 3; // Level Progress, Streak, Daily Quests
+            const angleSlice = (Math.PI * 2) / numAxes;
+
+            // --- 1. Calculate Data Values (Normalized 0 to 1) ---
+            const levelProgress = Math.min(appState.currentXp / appState.xpToNextLevel, 1); // Cap at 1
+            const streakValue = Math.min(appState.streak / 7, 1); // Cap streak at 7 for visual
+            const totalQuests = appState.quests.length;
+            const completedQuests = appState.quests.filter(q => q.completed).length;
+            const dailyQuestProgress = totalQuests > 0 ? completedQuests / totalQuests : 0;
+
+            const dataValues = [levelProgress, streakValue, dailyQuestProgress];
+            const labels = ["Level", "Streak", "Quests"];
+
+            // --- Helper function to get coordinates ---
+            function getPoint(value, index) {
+                const angle = angleSlice * index - Math.PI / 2; // Start at the top
+                const x = center + radius * value * Math.cos(angle);
+                const y = center + radius * value * Math.sin(angle);
+                return { x, y };
+            }
+
+            // --- 2. Clear previous chart and prepare SVG ---
+            xpRadarChart.innerHTML = ''; // Clear loading text or old chart
+            const svgNS = "http://www.w3.org/2000/svg";
+
+            // --- 3. Draw Grid Lines (Concentric polygons) ---
+            const levels = 4; // Number of grid rings
+            for (let i = levels; i > 0; i--) {
+                let pointsStr = "";
+                for (let j = 0; j < numAxes; j++) {
+                    const point = getPoint(i / levels, j);
+                    pointsStr += `${point.x},${point.y} `;
+                }
+                const polygon = document.createElementNS(svgNS, "polygon");
+                polygon.setAttribute("points", pointsStr.trim());
+                polygon.setAttribute("fill", "none");
+                polygon.setAttribute("stroke", "rgba(160, 174, 192, 0.2)"); // border-color equivalent
+                polygon.setAttribute("stroke-width", "0.5");
+                xpRadarChart.appendChild(polygon);
+            }
+
+            // --- 4. Draw Axis Lines ---
+             for (let i = 0; i < numAxes; i++) {
+                const point = getPoint(1, i); // Point on the outer edge
+                const line = document.createElementNS(svgNS, "line");
+                line.setAttribute("x1", center);
+                line.setAttribute("y1", center);
+                line.setAttribute("x2", point.x);
+                line.setAttribute("y2", point.y);
+                line.setAttribute("stroke", "rgba(160, 174, 192, 0.2)");
+                line.setAttribute("stroke-width", "0.5");
+                xpRadarChart.appendChild(line);
+
+                // --- 5. Draw Labels ---
+                const labelPoint = getPoint(1.15, i); // Position labels slightly outside
+                const text = document.createElementNS(svgNS, "text");
+                text.setAttribute("x", labelPoint.x);
+                text.setAttribute("y", labelPoint.y);
+                text.setAttribute("fill", "#a0aec0"); // text-gray-400
+                text.setAttribute("font-size", "5");
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("dominant-baseline", "middle");
+                text.setAttribute("class", "pixel-font");
+                text.textContent = labels[i];
+                xpRadarChart.appendChild(text);
+            }
+
+            // --- 6. Draw Data Polygon ---
+            let dataPointsStr = "";
+            dataValues.forEach((value, index) => {
+                const point = getPoint(value, index);
+                dataPointsStr += `${point.x},${point.y} `;
+            });
+            const dataPolygon = document.createElementNS(svgNS, "polygon");
+            dataPolygon.setAttribute("points", dataPointsStr.trim());
+            dataPolygon.setAttribute("fill", "rgba(0, 255, 255, 0.4)"); // secondary color with opacity
+            dataPolygon.setAttribute("stroke", "#00FFFF"); // secondary color
+            dataPolygon.setAttribute("stroke-width", "1");
+            xpRadarChart.appendChild(dataPolygon);
+        }
+
+        function updateMoodDisplay() {
+            const currentMoodData = moods.find(m => m.name === appState.currentMood) || moods[4]; // Default to Neutral if not found
+
+            // Update Text and Icon
+            moodText.textContent = `>_${currentMoodData.name}`;
+            moodIcon.textContent = currentMoodData.icon;
+
+            // Update Orb Color
+            const orb = document.getElementById('mood-orb');
+            // Remove previous color/glow potentially
+            orb.className = 'w-4 h-4 rounded-full'; // Reset classes
+            if (currentMoodData.colorClass !== 'gray-400' && currentMoodData.colorClass !== 'gray-500') {
+                 orb.classList.add(`bg-${currentMoodData.colorClass}`);
+                 orb.style.boxShadow = `0 0 8px var(--tw-color-${currentMoodData.colorClass})`; // Add glow effect
+            } else {
+                 orb.classList.add(`bg-${currentMoodData.colorClass}`); // Apply gray background
+                 orb.style.boxShadow = 'none';
+            }
+
+
+            // Update Card Border and Text Color (using Tailwind variable names)
+            const cardColor = `var(--tw-color-${currentMoodData.colorClass}, #a0aec0)`; // Default gray if class missing
+            const cardGlow = currentMoodData.glowClass !== 'none' ? `var(--tw-shadow-${currentMoodData.glowClass}, none)` : 'none';
+
+            moodCard.style.borderColor = `color-mix(in srgb, ${cardColor} 50%, transparent)`; // Semi-transparent border
+            moodCard.style.boxShadow = cardGlow;
+            moodTitle.style.color = cardColor;
+            moodIcon.style.color = cardColor; // Make icon match
+        }
+
+        // --- NEW --- Draws the basic pixel orb SVG
+        // --- NEW --- Draws a more artistic pixel companion SVG
+        function drawCompanion() {
+            const svgNS = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(svgNS, "svg");
+            svg.setAttribute("viewBox", "0 0 16 16"); // Keep the 16x16 grid
+            svg.setAttribute("class", "w-full h-full");
+            svg.setAttribute("id", "companion-svg"); // Add ID for easier selection
+            svg.style.setProperty('--companion-color', '#a0aec0'); // Initial color
+
+            // Clear previous content
+            pixelCompanion.innerHTML = '';
+
+            // Define pixel positions for a simple character/wisp shape
+            // (x, y, width, height) - Adjust these for different shapes
+            const pixels = [
+                // Body
+                { x: 6, y: 5, w: 4, h: 1 },
+                { x: 5, y: 6, w: 6, h: 1 },
+                { x: 4, y: 7, w: 8, h: 2 },
+                { x: 5, y: 9, w: 6, h: 1 },
+                { x: 6, y: 10, w: 4, h: 1 },
+                // Eyes (optional, using black for now)
+                { x: 6, y: 7, w: 1, h: 1, fill: '#000'},
+                { x: 9, y: 7, w: 1, h: 1, fill: '#000' }
+            ];
+
+            pixels.forEach(p => {
+                 const rect = document.createElementNS(svgNS, "rect");
+                 rect.setAttribute("x", p.x);
+                 rect.setAttribute("y", p.y);
+                 rect.setAttribute("width", p.w);
+                 rect.setAttribute("height", p.h);
+                 // Use the main companion color unless a specific fill is provided (like for eyes)
+                 rect.setAttribute("fill", p.fill || "var(--companion-color)"); 
+                 // Add a class to body parts for easier manipulation later
+                 if (!p.fill) { rect.classList.add("companion-body"); } 
+                 svg.appendChild(rect);
+            });
+
+            pixelCompanion.appendChild(svg);
+        }
+
+        function updateCompanionState() {
+            const svg = pixelCompanion.querySelector('svg');
+            if (!svg) return;
+            const bodyParts = svg.querySelectorAll('.companion-body'); // Select body parts using class
+            if (!bodyParts || bodyParts.length === 0) return;
+
+            // --- Update color based on mood ---
+            const currentMoodData = moods.find(m => m.name === appState.currentMood) || moods[4];
+            let colorHex = "#a0aec0"; // Default Gray
+            if (currentMoodData.colorClass === 'primary') colorHex = "#FFBF00";
+            else if (currentMoodData.colorClass === 'secondary') colorHex = "#00FFFF";
+            else if (currentMoodData.colorClass === 'tertiary') colorHex = "#8A2BE2";
+            // No Pink mapping for mood colors currently defined in `moods` array
+
+            svg.style.setProperty('--companion-color', colorHex);
+            bodyParts.forEach(part => part.setAttribute("fill", colorHex)); // Update fill for all body parts
+
+            // --- NEW: Update idle animation based on mood ---
+            svg.classList.remove('companion-idle-tired'); // Remove previous mood animations first
+
+            if (currentMoodData.name === 'TIRED') {
+                svg.classList.add('companion-idle-tired');
+            } else {
+                 // Default idle animation is handled by CSS rule on #pixel-companion svg
+                 // Add other mood animations here (e.g., happy bounce) if desired
+            }
+        }
+
+        // --- NEW --- Trigger a temporary animation effect
+        function triggerCompanionFlash() {
+             const svg = pixelCompanion.querySelector('svg');
+             if(svg) {
+                svg.classList.add('companion-flash');
+                // Remove class after animation ends to allow re-triggering
+                setTimeout(() => {
+                    svg.classList.remove('companion-flash');
+                }, 500); // Duration of the flash animation
+             }
+        }
+
+
+
+        // --- NEW --- Function to fetch and display weather
+        async function fetchWeather() {
+            // --- IMPORTANT: Replace with your actual API key ---
+            const apiKey = "54e741077672b7c116114d84e5be191b"; 
+            const city = "Bhopal";
+            const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+
+                const temp = Math.round(data.main.temp);
+                const weatherCondition = data.weather[0].main.toLowerCase(); // e.g., "clouds", "rain", "clear"
+
+                weatherTemp.textContent = `${temp}°C`;
+
+                // Simple icon mapping (add more as needed)
+                if (weatherCondition.includes('cloud')) {
+                    weatherIcon.textContent = 'cloudy';
+                } else if (weatherCondition.includes('rain') || weatherCondition.includes('drizzle')) {
+                    weatherIcon.textContent = 'rainy';
+                } else if (weatherCondition.includes('clear')) {
+                    weatherIcon.textContent = 'sunny';
+                } else if (weatherCondition.includes('snow')) {
+                    weatherIcon.textContent = 'ac_unit'; // Snowflake icon
+                } else if (weatherCondition.includes('thunderstorm')) {
+                    weatherIcon.textContent = 'thunderstorm';
+                } else {
+                    weatherIcon.textContent = 'thermostat'; // Default
+                }
+
+            } catch (error) {
+                console.error("Error fetching weather:", error);
+                weatherTemp.textContent = "N/A";
+                weatherIcon.textContent = 'error'; // Error icon
+            }
+        }
+
+
+
+
+    // --- AUTHENTICATION GATEKEEPER ---
+        auth.onAuthStateChanged(async (user) => {
+            loaderContainer.classList.remove('hidden'); // Show loader immediately
+
+            if (user) {
+                // User is signed in
+                await initializeDashboard(user.uid); // Start the dashboard
+                authContainer.classList.add('hidden');
+                dashboardContainer.classList.remove('hidden');
+            } else {
+                // User is signed out
+                authContainer.classList.remove('hidden');
+                dashboardContainer.classList.add('hidden');
+                if (uptimeInterval) clearInterval(uptimeInterval);
+            }
+
+            loaderContainer.classList.add('hidden'); // Hide loader when everything is done
         });
 
-        chillBtn.addEventListener('click', () => {
-            if (appState.currentMode === 'chill') return;
-            appState.currentMode = 'chill';
-            updateToggleUI();
+
+
+    // --- DASHBOARD INITIALIZATION ---
+    async function initializeDashboard(userId) {
+        await loadState(userId);
+
+        const user = auth.currentUser;
+            let userName = "User";
+            if (user && user.email) {
+                userName = user.email.split('@')[0]; // Get text before @
+                // Capitalize first letter
+                userName = userName.charAt(0).toUpperCase() + userName.slice(1);
+            }
+        
+        // ATTACH ALL DASHBOARD EVENT LISTENERS
+        logoutBtn.addEventListener('click', () => auth.signOut());
+        addQuestBtn.addEventListener('click', () => addQuestModal.classList.remove('hidden'));
+        closeQuestModalBtn.addEventListener('click', () => addQuestModal.classList.add('hidden'));
+        questForm.addEventListener('submit', (e) => { e.preventDefault(); const newQuest = { id: Date.now(), name: document.getElementById('quest-name').value, xp: parseInt(document.getElementById('quest-xp').value), completed: false }; appState.quests.push(newQuest); renderQuests(); saveState(); addQuestModal.classList.add('hidden'); questForm.reset(); });
+        editQuestForm.addEventListener('submit', (e) => { e.preventDefault(); const questId = parseInt(document.getElementById('edit-quest-id').value); const questToUpdate = appState.quests.find(q => q.id === questId); if (questToUpdate) { questToUpdate.name = document.getElementById('edit-quest-name').value; questToUpdate.xp = parseInt(document.getElementById('edit-quest-xp').value); } renderQuests(); saveState(); editQuestModal.classList.add('hidden'); });
+        closeEditQuestModalBtn.addEventListener('click', () => editQuestModal.classList.add('hidden'));
+        goalsToggle.addEventListener('change', () => { if (goalsToggle.checked) { goalsListContainer.style.maxHeight = goalsListContainer.scrollHeight + 'px'; } else { goalsListContainer.style.maxHeight = '0px'; } });
+        addReminderBtn.addEventListener('click', () => addReminderModal.classList.remove('hidden'));
+        closeModalBtn.addEventListener('click', () => addReminderModal.classList.add('hidden'));
+        reminderForm.addEventListener('submit', (e) => { e.preventDefault(); const newReminder = { id: Date.now(), title: document.getElementById('reminder-title').value, details: document.getElementById('reminder-details').value, type: document.getElementById('reminder-type').value, completed: false }; appState.reminders.push(newReminder); renderReminders(); saveState(); addReminderModal.classList.add('hidden'); reminderForm.reset(); });
+        reminderList.addEventListener('click', (e) => { const button = e.target.closest('button'); if (!button) return; const action = button.dataset.action; const id = parseInt(button.dataset.id); if (action === 'delete') { appState.reminders = appState.reminders.filter(r => r.id !== id); } if (action === 'complete') { const reminder = appState.reminders.find(r => r.id === id); if (reminder) { reminder.completed = !reminder.completed; } } renderReminders(); saveState(); });
+        focusBtn.addEventListener('click', () => { if (appState.currentMode === 'focus') return; appState.currentMode = 'focus'; updateToggleUI(); saveState(); });
+        chillBtn.addEventListener('click', () => { if (appState.currentMode === 'chill') return; appState.currentMode = 'chill'; updateToggleUI(); saveState(); });
+        openAchievementsBtn.addEventListener('click', (e) => {
+            e.preventDefault(); // Prevent default link behavior
+            renderAchievements(); // Update the list content
+            achievementsModal.classList.remove('hidden'); // Show the modal
         });
 
-        // --- MODAL EVENT LISTENERS ---
-        addReminderBtn.addEventListener('click', () => {
-            addReminderModal.classList.remove('hidden');
+        closeAchievementsModalBtn.addEventListener('click', () => {
+            achievementsModal.classList.add('hidden'); // Hide the modal
         });
 
-        closeModalBtn.addEventListener('click', () => {
-            addReminderModal.classList.add('hidden');
+        moodDisplay.addEventListener('click', () => {
+            
+            currentMoodIndex = moods.findIndex(m => m.name === appState.currentMood);// Find current index
+            currentMoodIndex = (currentMoodIndex + 1) % moods.length; // Cycle to next mood index
+            appState.currentMood = moods[currentMoodIndex].name;// Update state
+            updateMoodDisplay();// Update display
+            updateCompanionState();
+            saveState();// Save state
         });
 
-        // Loop through each quest item and add a click listener
-        questItems.forEach(item => {
-            item.addEventListener('click', () => {
-                const xpValue = parseInt(item.dataset.xp);
-                let isCompleted = item.dataset.completed === 'true';
+        goalsListContainer.addEventListener('click', (e) => {
+            const questElement = e.target.closest('.goal-item');
+            if (!questElement) return; 
 
-                // Toggle the completed state
-                isCompleted = !isCompleted;
-                item.dataset.completed = isCompleted;
+            const questId = parseInt(questElement.dataset.id);
+            const questInState = appState.quests.find(q => q.id === questId); 
+            
+            const actionButton = e.target.closest('button'); 
 
-                // Update XP based on the new state
-                if (isCompleted) {
+            // Handle Edit or Delete actions
+            if (actionButton) { 
+                const action = actionButton.dataset.action;
+                if (action === 'delete') { 
+                    appState.quests = appState.quests.filter(q => q.id !== questId); 
+                    renderQuests(); 
+                    saveState(); // Save after deleting
+                } else if (action === 'edit' && questInState) { 
+                    document.getElementById('edit-quest-id').value = questInState.id; 
+                    document.getElementById('edit-quest-name').value = questInState.name; 
+                    document.getElementById('edit-quest-xp').value = questInState.xp; 
+                    editQuestModal.classList.remove('hidden'); 
+                } 
+                return; // Stop processing if it was an edit/delete click
+            } 
+
+            // Handle Quest Completion Toggle
+            if (questInState) { 
+                questInState.completed = !questInState.completed; 
+
+                // Update XP
+                const xpValue = questInState.xp;
+                if (questInState.completed) {
                     appState.currentXp += xpValue;
+                    // Removed dailyXpEarned update
+                    triggerCompanionFlash();
                 } else {
                     appState.currentXp -= xpValue;
+                     // Removed dailyXpEarned update
                 }
-
-                // Update the visual look of the quest
-                toggleQuestAppearance(item, isCompleted);
-
-                // Check if the user has leveled up
-                checkForLevelUp();
                 
-                // Refresh the entire UI to show new XP value
+                toggleQuestAppearance(questElement, questInState.completed); 
+                checkForLevelUp();
+                checkAndUpdateStreak(); // Let this run to update streak if needed
                 updateUI();
-            });
+                drawRadarChart(); // Update radar based on quest completion
+                
+                saveState(); // <-- RESTORED direct saveState call after EVERY toggle
+            } 
         });
 
-        reminderForm.addEventListener('submit', (event) => {
-            event.preventDefault(); // Stop page from reloading
 
-            const title = document.getElementById('reminder-title').value;
-            const details = document.getElementById('reminder-details').value;
-            const type = document.getElementById('reminder-type').value;
+        // RENDER INITIAL DASHBOARD STATE
+        updateUI(); renderReminders(); renderQuests(); updateToggleUI();
+        updateGreeting(userName); // <-- Call greeting function
+        fetchWeather();         // <-- Call weather function
+        updateThemeBasedOnTime();
+        checkAchievements();
+        drawRadarChart();
+        updateMoodDisplay();
+        drawCompanion(); // <-- Draw the companion
+        updateCompanionState(); // <-- Set initial state/color
 
-            const newReminder = {
-                id: Date.now(), // Use timestamp for a unique ID
-                title: title,
-                details: details,
-                type: type,
-                completed: false
-            };
+        appState.quests.forEach(quest => {
+                 const questElement = goalsListContainer.querySelector(`.goal-item[data-id="${quest.id}"]`);
+                 if(questElement) {
+                    toggleQuestAppearance(questElement, quest.completed);
+                 }
+             });
 
-            appState.reminders.push(newReminder); // Add to our state
-            renderReminders(); // Re-draw the reminder list
-            
-            addReminderModal.classList.add('hidden'); // Hide the modal
-            reminderForm.reset(); // Clear the form fields
-        });
-
-        // --- NEW --- Listener for the entire reminder list (Event Delegation)
-        reminderList.addEventListener('click', (event) => {
-            const button = event.target.closest('button'); // Find the button that was clicked
-            if (!button) return; // Exit if the click was not on a button
-
-            const action = button.dataset.action;
-            const id = parseInt(button.dataset.id);
-
-            if (action === 'delete') {
-                // Remove the reminder from the state array
-                appState.reminders = appState.reminders.filter(r => r.id !== id);
-            }
-
-            if (action === 'complete') {
-                // Find the reminder and toggle its completed status
-                const reminder = appState.reminders.find(r => r.id === id);
-                if (reminder) {
-                    reminder.completed = !reminder.completed;
-                }
-            }
-
-            // After changing the data, always re-render the UI
-            renderReminders();
-        });
-
-        // --- INITIALIZATION ---
-        updateUI();
-        renderReminders();
-        updateToggleUI();
+        // Start uptime clock
+        currentSessionUptime = 0;
         updateUptimeDisplay();
-        questItems.forEach(item => {
-            toggleQuestAppearance(item, item.dataset.completed === 'true');
-        });
-        setInterval(() => {
-            appState.uptimeSeconds++;
-            updateUptimeDisplay();
-        }, 1000); // Run this function every 1000ms (1 second)
+        uptimeInterval = setInterval(() => { currentSessionUptime++; updateUptimeDisplay(); }, 1000);
+    }
 
-    </script>
+    // --- AUTH FORM EVENT LISTENERS ---
+    loginForm.addEventListener('submit', (e) => { e.preventDefault(); authError.textContent = ''; const email = document.getElementById('login-email').value; const password = document.getElementById('login-password').value; auth.signInWithEmailAndPassword(email, password).catch(error => { authError.textContent = error.message; }); });
+    signupForm.addEventListener('submit', (e) => { e.preventDefault(); authError.textContent = ''; const email = document.getElementById('signup-email').value; const password = document.getElementById('signup-password').value; auth.createUserWithEmailAndPassword(email, password).catch(error => { authError.textContent = error.message; }); });
+    loginTabBtn.addEventListener('click', () => { loginTabBtn.classList.add('border-secondary', 'text-white'); loginTabBtn.classList.remove('border-transparent', 'text-gray-500'); signupTabBtn.classList.add('border-transparent', 'text-gray-500'); signupTabBtn.classList.remove('border-secondary', 'text-white'); loginForm.classList.remove('hidden'); signupForm.classList.add('hidden'); });
+    signupTabBtn.addEventListener('click', () => { signupTabBtn.classList.add('border-secondary', 'text-white'); signupTabBtn.classList.remove('border-transparent', 'text-gray-500'); loginTabBtn.classList.add('border-transparent', 'text-gray-500'); loginTabBtn.classList.remove('border-secondary', 'text-white'); signupForm.classList.remove('hidden'); loginForm.classList.add('hidden'); });
+
+});
+</script>
 </body>
 </html>
 
